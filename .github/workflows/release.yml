@@ -1,0 +1,71 @@
+name: Release
+
+# A pull request with the "release" label, merged into master or master-np, releases the version in pubspec.yaml.
+# The label can also be added after the merge. Merges without it release nothing.
+# pub.dev accepts automated publishing only from a run on a tag, and a tag pushed with the workflow
+# token starts no other workflow, so this job pushes the tag and then starts "Publish to pub.dev" on it.
+on:
+  pull_request:
+    types: [closed, labeled]
+    branches:
+      - master
+      - master-np
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.base.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag the new version
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the tag
+      actions: write # start the publish workflow
+    steps:
+      - name: Checkout SDK code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Find the release tag
+        id: tag
+        env:
+          BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          tag=$(python3 .github/scripts/release_tag.py)
+          case "$BRANCH:$tag" in
+            master-np:*-np) ;;
+            master:*-np | master-np:*)
+              echo "::error file=pubspec.yaml::$BRANCH carries the package released with the tag $tag"
+              exit 1
+              ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::notice::$tag already has a tag, so this merge releases nothing."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the versions
+        if: steps.tag.outputs.new == 'true'
+        run: python3 .github/scripts/check_version_consistency.py
+
+      - name: Push the tag and start the publish workflow
+        if: steps.tag.outputs.new == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+          RELEASED_BY: ${{ github.event.pull_request.merged_by.login }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag "$TAG" "$COMMIT"
+          git push origin "refs/tags/$TAG"
+          gh workflow run publish.yml --ref "$TAG" -f released_by="$RELEASED_BY"
+          echo "::notice::Tagged $TAG on $COMMIT and started Publish to pub.dev on it."
