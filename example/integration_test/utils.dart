@@ -121,8 +121,10 @@ void testCommonRequestParams(Map<String, List<String>> requestObject) {
   );
   assert(requestObject['timestamp']?[0] != null);
 
-  expect(requestObject['hour']?[0], DateTime.now().hour.toString());
-  expect(requestObject['dow']?[0], DateTime.now().weekday.toString());
+  // hour and dow belong to the request's own timestamp; dow is 0 for Sunday, where DateTime.weekday gives 7
+  final DateTime recordedAt = DateTime.fromMillisecondsSinceEpoch(int.parse(requestObject['timestamp']![0]));
+  expect(requestObject['hour']?[0], recordedAt.hour.toString());
+  expect(requestObject['dow']?[0], (recordedAt.weekday % 7).toString());
   if (!kIsWeb) {
     expect(requestObject['tz']?[0], DateTime.now().timeZoneOffset.inMinutes.toString());
   }
