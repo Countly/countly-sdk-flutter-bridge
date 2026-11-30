@@ -136,8 +136,10 @@ void validateEvent({dynamic event, String? key, int? count = 1, double? sum = 0,
   expect(event['dur'], isTimed || Platform.isIOS ? isNotNull : dur);
   expect(event['segmentation'], segmentation);
   expect(event['timestamp'], isNotNull);
-  expect(event['hour'], DateTime.now().hour);
-  expect(event['dow'], DateTime.now().weekday);
+  // hour and dow belong to the event's own timestamp; dow is 0 for Sunday, where DateTime.weekday gives 7
+  final DateTime recordedAt = DateTime.fromMillisecondsSinceEpoch((event['timestamp'] as num).toInt());
+  expect(event['hour'], recordedAt.hour);
+  expect(event['dow'], recordedAt.weekday % 7);
   expect(event['cvid'], cvid);
   expect(event['id'], isNotNull);
   if (idCounter != "") {

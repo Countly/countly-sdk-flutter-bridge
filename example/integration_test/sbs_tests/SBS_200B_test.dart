@@ -10,10 +10,10 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('SBS_200B_test', (WidgetTester tester) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
-    createServerWithConfig(requestArray, {
+    await createServerWithConfig(requestArray, {
       'v': 1,
       't': 1750748806695,
-      'c': {'tracking': false, 'scui': 1},
+      'c': {'tracking': false, 'scui': 1}
     });
 
     // Initialize the SDK
@@ -40,7 +40,7 @@ void main() {
     expect(await getServerConfig(), {
       'v': 1,
       't': 1750748806695,
-      'c': {'tracking': false, 'scui': 1},
+      'c': {'tracking': false, 'scui': 1}
     });
 
     await Future.delayed(const Duration(seconds: 60));

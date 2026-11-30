@@ -16,16 +16,16 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('SBS_200E_test', (WidgetTester tester) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
-    createServerWithConfig(requestArray, {
+    await createServerWithConfig(requestArray, {
       'v': 1,
       't': 1750748806695,
       'c': {
         'eb': ['blocked_event', 'another_blocked'],
         'sb': ['blocked_key', 'secret_key'],
         'esw': {
-          'filtered_event': ['allowed_key1', 'allowed_key2'],
-        },
-      },
+          'filtered_event': ['allowed_key1', 'allowed_key2']
+        }
+      }
     });
 
     // Initialize the SDK
@@ -98,9 +98,9 @@ void main() {
         'eb': ['blocked_event', 'another_blocked'],
         'sb': ['blocked_key', 'secret_key'],
         'esw': {
-          'filtered_event': ['allowed_key1', 'allowed_key2'],
-        },
-      },
+          'filtered_event': ['allowed_key1', 'allowed_key2']
+        }
+      }
     });
   });
 }
