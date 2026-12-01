@@ -88,6 +88,8 @@ USE_PATROL=false
 PATROL_TARGETS=false
 PATROL_PREBUILT=false
 PATROL_BUNDLE_ID="com.countly.demo"
+DURATIONS_FILE="$SCRIPT_DIR/config/integration_test_durations.txt"
+PER_TEST_OVERHEAD=15
 
 # Colors (bold)
 RED='\033[1;31m'
@@ -609,9 +611,10 @@ run_patrol_worker() {
 }
 
 # Prints the automatic tests of the chosen categories, one per line, keeping only this job's tests with --shard.
-# A shard keeps every Nth test, so parallel jobs get similar mixes of light and server tests.
+# Shards are balanced by the durations in DURATIONS_FILE: longest test first, each to the shard with the least time so
+# far, counting PER_TEST_OVERHEAD seconds for every test's app start. Without that file a shard keeps every Nth test.
 select_auto_tests() {
-  local tests=() category t i
+  local tests=() category t
   for category in light server rc; do
     case "$category" in
       light)  $RUN_LIGHT || continue ;;
@@ -620,15 +623,38 @@ select_auto_tests() {
     esac
     while IFS= read -r t; do [[ -n "$t" ]] && tests+=("$t"); done < "$WORK_DIR/tests_${category}.txt"
   done
-  local shard_index=1 shard_count=1
-  if [[ -n "$SHARD" ]]; then
-    shard_index=${SHARD%/*}
-    shard_count=${SHARD#*/}
+  [[ ${#tests[@]} -eq 0 ]] && return 0
+  if [[ -z "$SHARD" ]]; then
+    printf '%s\n' "${tests[@]}"
+    return 0
   fi
-  for i in "${!tests[@]}"; do
-    (( i % shard_count == shard_index - 1 )) && echo "${tests[$i]}"
-  done
-  return 0
+  local shard_index=${SHARD%/*} shard_count=${SHARD#*/}
+  if [[ ! -f "$DURATIONS_FILE" ]]; then
+    local i
+    for i in "${!tests[@]}"; do
+      (( i % shard_count == shard_index - 1 )) && echo "${tests[$i]}"
+    done
+    return 0
+  fi
+  printf '%s\n' "${tests[@]}" | awk -v durations="$DURATIONS_FILE" -v shards="$shard_count" -v mine="$shard_index" \
+    -v overhead="$PER_TEST_OVERHEAD" '
+    BEGIN { while ((getline line < durations) > 0) if (line !~ /^#/ && split(line, f, " ") == 2) secs[f[2]] = f[1] }
+    { n++; name[n] = $0; cost[n] = ((name[n] in secs) ? secs[name[n]] : 10) + overhead }
+    END {
+      for (i = 1; i <= n; i++) order[i] = i
+      for (i = 2; i <= n; i++) {
+        k = order[i]
+        for (j = i - 1; j >= 1 && (cost[order[j]] < cost[k] || (cost[order[j]] == cost[k] && name[order[j]] > name[k])); j--) order[j + 1] = order[j]
+        order[j + 1] = k
+      }
+      for (i = 1; i <= n; i++) {
+        best = 1
+        for (s = 2; s <= shards; s++) if (load[s] < load[best]) best = s
+        load[best] += cost[order[i]]
+        shard[order[i]] = best
+      }
+      for (i = 1; i <= n; i++) if (shard[i] == mine) print name[i]
+    }'
 }
 
 show_live_progress() {
