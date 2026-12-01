@@ -1,3 +1,130 @@
+## 26.8.0-np
+* !! Major breaking change !! Removed functions and config options deprecated since 24.4.0 or earlier. Apps that still call them do not compile until they use the replacements:
+  * "recordView", use "startAutoStoppedView" of "Countly.instance.views"
+  * "remoteConfigUpdate", "updateRemoteConfigForKeysOnly" and "updateRemoteConfigExceptKeys", use "downloadAllKeys", "downloadSpecificKeys" and "downloadOmittingKeys" of "Countly.instance.remoteConfig"
+  * "getRemoteConfigValueForKey" and "remoteConfigClearValues", use "getValue" and "clearAll" of "Countly.instance.remoteConfig"
+  * "setRemoteConfigAutomaticDownload" (the function and the config option) and "setRemoteConfigCallback", use the "enableRemoteConfigAutomaticTriggers" and "remoteConfigRegisterGlobalCallback" config options
+  * the "enableCrashReporting" and "setCustomCrashSegment" functions, use the config options of the same names
+  * "enableApm" and the "setRecordAppStartTime" config option, use "apm.enableAppStartTimeTracking" of "CountlyConfig"
+  * "askForFeedback", use "presentRatingWidgetWithID"
+  * "recordAttributionID", use "recordIndirectAttribution"
+* ! Minor breaking change ! The plugin now requires iOS 15 (previously 10), Flutter 3.16 and Dart 3.2. Apps on older Flutter or Dart versions keep getting the previous plugin version from pub.
+* ! Minor breaking change ! The underlying Android SDK is now published at "https://maven.countly.com", and the plugin adds this repository to the app. Add it yourself, next to "google()" and "mavenCentral()", when:
+  * your app declares its repositories in "settings.gradle"
+  * your app uses the Flutter module as AAR files ("flutter build aar")
+  * your build downloads through a mirror of Maven Central (add the repository to the mirror)
+
+  ```groovy
+  maven {
+    url = 'https://maven.countly.com'
+    content { includeGroupByRegex 'ly\\.count\\..*' }
+  }
+  ```
+
+  In "settings.gradle.kts", use `url = uri("https://maven.countly.com")` and `includeGroupByRegex("ly\\.count\\..*")`.
+
+* ! Minor breaking change ! The underlying Android SDK no longer brings "androidx.multidex:multidex". Declare it yourself if your app uses it.
+* ! Minor breaking change ! User properties:
+  * "setProperty" and "setUserProperties" of "Countly.instance.userProfile", and the deprecated "setUserData" and "Countly.setProperty", now send the recorded events first
+  * "setProperty" now keeps number and boolean values in Android, and in iOS it sets predefined properties such as "email" instead of custom ones
+* ! Minor breaking change ! Events recorded before init are now ignored with an error log, like other calls made before init. Events recorded while an init that was not awaited still runs are kept.
+* ! Minor breaking change ! The "onFinished" callback of "presentNPS", "presentSurvey" and "presentRating" can now be called with an empty string when the widget is shown. Treat only a non-empty string as an error.
+* ! Minor breaking change ! "setUpdateSessionTimerDelay" now ignores values below 1 second, and the deprecated "storedRequestsLimit" has no effect anymore. Use "setMaxRequestQueueSize" instead.
+* ! Minor breaking change ! In iOS:
+  * "getID" returns the device ID as it was set, not URL-encoded
+  * giving or removing the "star-rating" consent also gives or removes the "feedback" consent
+  * with crash reporting enabled, a SIGPIPE that the app neither ignores nor handles now ends the app after it is reported. An app that must survive a broken pipe should ignore or handle SIGPIPE before init
+* ! Minor breaking change ! In Android:
+  * links with the "data:", "zip:" and "intent:" schemes in content and feedback widgets are blocked by default. See "setAllowedIntentSchemes"
+  * the deprecated "enableParameterTamperingProtection" has no effect after init. Use "setParameterTamperingProtectionSalt" of "CountlyConfig"
+  * "halt" also erases the generated device ID, so the next init starts as a new user
+  * "presentFeedbackWidget" no longer uses "closeButtonText". Widgets without a widget version show a "Close" button
+* ! Minor breaking change ! In Web:
+  * when consent is required, content also needs the "content" consent
+  * "changeWithoutMerge", and "setID" without merge, start a session for the new device ID only with automatic session tracking. With manual sessions, call "beginSession" yourself
+  * unsent events and requests are kept in the tab's sessionStorage instead of localStorage while the page can send them
+
+* Added Web support for:
+  * WebAssembly builds, and loading the Web SDK from an address you host with the new "setWebSDKUrl" config option
+  * "startView", custom and network traces, "setUserLocation", "disableLocation", "addCustomNetworkRequestHeaders", direct attribution, "attemptToSendStoredRequests", "refreshContentZone" and "throwNativeException"
+  * the config options for user properties and the content zone timer interval
+* Added "changeServerUrl", "changeAppKey" and "flushQueues" to "Countly.instance", in Android and iOS.
+* Added content triggers in Android and iOS: while the content zone is entered, an action that starts a journey or campaign with content requests that content immediately. Turn them off with "disableAutoContentTriggers" of "CountlyConfig.content".
+* Added "setGlobalContentSegmentation" to "Countly.instance.content" (Experimental!), a segmentation sent with content events and with NPS, survey and rating widget events, in Android, iOS and Web. In iOS, "presentRatingWidgetWithID" does not send it.
+* Added "setLogListener" to "CountlyConfig" for receiving the SDK's log messages, also while logging is disabled. In Web, it gets only the messages of the Flutter layer. The listener must return quickly and must not call the SDK.
+* Added "enableRequestCompression" to "CountlyConfig" for sending gzip-compressed requests to servers that support it, in Android and iOS.
+* Added "setAllowedIntentSchemes" to "CountlyConfig.content" for limiting the link schemes that content and feedback widgets open, in Android.
+* Added config options of the underlying SDKs:
+  * "enableManualSessionControlHybridMode", "setMetricOverride", "setTrackOrientationChanges", "enableClearStoredDeviceId", "disableHealthCheck" and "sdkInternalLimits.setMaxValueSizePicture"
+  * in Android, "disableSDKLoggingInProduction", "disableWebView", "setAppCrawlerNames" and "enableRecordAllThreadsWithCrash"
+  * in iOS, the "disableZoom", "disableRotation", "enableContentReloadOnStall" and "setContentReloadOnStallTimeout" options of "CountlyConfig.content" (Experimental!)
+* Added support for SDK behavior settings that control automatic session tracking, automatic crash reporting and Journey Trigger Views, in Android and iOS. Journey trigger events and views now request content immediately.
+* Added the app's light or dark theme to feedback widgets, rating widgets and content, in Android, iOS and Web.
+* Added server requested log gathering and connection tests in Android, iOS and Web. The iOS privacy manifest declares the diagnostic data that log gathering collects.
+* Changed "exitContentZone" to also close the content on screen in iOS and Web.
+* Improved crash reporting in iOS: crashes are passed on to the crash handlers installed before the SDK, and crash tools installed after it keep working.
+* Improved links in content and feedback widgets in Android and iOS, so deep links with their own query parameters open correctly.
+* Improved logging: warnings from before init, such as invalid config values, are printed once init enables logging.
+
+* Mitigated issues where:
+  * native callbacks, such as those of remote config, content and feedback, went to a background Flutter engine, for example one started by a Firebase Messaging background handler
+  * enabling crash reporting replaced the Flutter error handlers set before it
+  * event sums lost precision (19.99 was sent as 19.989999771118164), and the deprecated map versions of "recordEvent" and "endEvent" sent wrong values
+  * logs showed the parameter tampering salt and custom request header values
+  * "disableBackoffMechanism" was ignored in Android and did not always apply in iOS
+  * the "enter content zone" SDK behavior setting could exit a content zone the app entered
+  * durations of sessions, views, timed events and traces changed when the device clock was adjusted
+  * device metrics were sent without the metrics consent
+
+* Mitigated issues in Android where:
+  * builds failed in "checkDebugAarMetadata" on newer Flutter versions
+  * "presentNPS", "presentSurvey", "presentRating", full screen "presentFeedbackWidget", and "askForStarRating" without the "star-rating" consent never completed
+  * a partial location stored the text "null"
+  * automatic session tracking did not work when the SDK was initialized before an Activity was attached, as in add-to-app setups
+  * content and feedback widgets could stay hidden after loading, block keyboard input, keep their old size after a rotation, or crash the app when closed from a background thread
+  * a rating request in temporary device ID mode created a "CLYTemporaryDeviceID" user, and the content zone did not resume after that mode ended
+  * SDK behavior settings from servers 26.01.8 and newer were ignored, and a setting removed in SDK Manager did not go back to the value given at start
+  * view IDs from "startView" stopped working after the app came back from the background
+  * moving from one Activity to another marked crash reports and events as recorded in the background
+  * the SDK caused StrictMode violations
+
+* Mitigated issues in iOS where:
+  * a remote config, variant or experiment download that failed, or ran without consent, in temporary device ID mode or with networking disabled, never called its callback
+  * rating and feedback calls never completed without feedback consent, in temporary device ID mode or with networking disabled, "getFeedbackWidgetData" threw a type error, and "getAvailableFeedbackWidgets" returned an empty list instead of an error
+  * "picturePath" was ignored, and a second "setUserProperties" call replaced the custom properties of the first one
+  * the "enrollABOnRCDownload" config option had no effect
+  * a config value of an unexpected type made the SDK skip all options after it
+  * the request queue could drop or duplicate requests
+  * content and remote config requests in temporary device ID mode created a "CLYTemporaryDeviceID" user
+  * SDK behavior settings from newer servers were ignored, a refresh reset the config given at start, a removed setting did not go back to its start value, and the default settings overrode the SDK limits in the config
+  * with location tracking turned off in SDK behavior settings, the requests after the start, the session start included, were held back
+  * a server or proxy answer that was a JSON list instead of an object crashed the app on every start, and an error answer could crash the remote config variant and experiment calls
+  * remote config values of the previous device ID were stored for the new one when the device ID changed during a download
+  * feedback widgets could close by themselves after about a minute, and one that failed to load was recorded as closed by the user
+  * view IDs from "startView" stopped working after the app came back from the background, and an auto stopped view could stop then
+  * with visibility tracking enabled, events recorded under a system alert or in the app switcher were reported as not visible
+  * the app could freeze instead of terminating on some crashes. A crash report that did not go out within 5 seconds is now sent on the next start
+  * the SDK could crash when SDK behavior settings changed filters or Journey Trigger lists while data was recorded
+  * the orientation was not recorded at start, and not at all on iOS 27 in apps that use the UIScene lifecycle
+
+* Mitigated issues in Web where:
+  * every call waited forever when the Web SDK script could not load. Init now fails after 10 seconds, and a later "initWithConfig" can try again
+  * "isInitialized" always returned false, and data went to the page's own Countly app when the page had loaded the Web SDK first
+  * a failed remote config download, the feedback widget calls and the remote config variant and experiment calls never completed, threw a type error or called back repeatedly
+  * the "giveAllConsents", "disableLocation" and "setSDKBehaviorSettings" config options were ignored, and the app version was always "0.0" instead of the one in "version.json"
+  * "logException" sent the exception text as a segmentation key and lost the custom crash segment
+  * "getAllValuesAndEnroll" returned no values, and event count, sum and duration were sent as text
+  * content could open "javascript:" links, and a page opened from content could redirect the app's tab
+  * after a device ID change with merge, some requests could reach the server under the new device ID before the merge request
+  * with several tabs open, events and requests could be sent twice or lost
+  * "changeWithoutMerge" kept the previous user's content on screen. Call "enterContentZone" again for the new user
+
+* Removed the dependency on the discontinued "pedantic" package.
+
+* Underlying Android SDK version is 26.8.1
+* Underlying iOS SDK version is 26.8.1
+* Underlying Web SDK version is 26.8.0
+
 ## 26.1.1-np
 * Added Swift Package Manager (SwiftPM) support for iOS. CocoaPods integration is still supported.
 

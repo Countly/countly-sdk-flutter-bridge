@@ -3,6 +3,24 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  # "Publish to pub.dev" calls it after it creates a release, as a release made with the workflow token starts no workflow.
+  workflow_call:
+    inputs:
+      tag_name:
+        type: string
+        required: true
+      body:
+        type: string
+        required: false
+      html_url:
+        type: string
+        required: true
+      actor:
+        type: string
+        required: false
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,26 +32,26 @@ jobs:
         run: echo "$GITHUB_CONTEXT"
       - name: Send custom JSON data to Slack workflow
         id: slack
-        uses: slackapi/slack-github-action@v1.23.0
+        uses: slackapi/slack-github-action@007b2c3c751a190b6f0f040e47ed024deaa72844 # v1.23.0
         with:
           # This data can be any valid JSON from a previous step in the GitHub Action
           payload: |
             {
               "repository": "${{ github.repository }}",
-              "tag_name": "${{ github.event.release.tag_name }}",
-              "actor": "${{ github.actor }}",
-              "body": ${{ toJSON(github.event.release.body) }},
-              "html_url": "${{ github.event.release.html_url }}"
+              "tag_name": "${{ inputs.tag_name || github.event.release.tag_name }}",
+              "actor": "${{ inputs.actor || github.actor }}",
+              "body": ${{ toJSON(inputs.body || github.event.release.body) }},
+              "html_url": "${{ inputs.html_url || github.event.release.html_url }}"
             }
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE }}
       - name: Send custom JSON data to Discord
-        uses: sarisia/actions-status-discord@v1.13.0
+        uses: sarisia/actions-status-discord@9904e3130b8905d5b973df25623f17672dcb3466 # v1.13.0
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
           nodetail: true
-          title: New ${{ github.repository }} version ${{ github.event.release.tag_name }} published by ${{ github.actor }}
+          title: New ${{ github.repository }} version ${{ inputs.tag_name || github.event.release.tag_name }} published by ${{ inputs.actor || github.actor }}
           description: |
-            Release URL: ${{ github.event.release.html_url }}
+            Release URL: ${{ inputs.html_url || github.event.release.html_url }}
             Click [here](https://github.com/Countly/countly-server/blob/master/CHANGELOG.md) to view the change log.
-            `${{ github.event.release.body }}`
+            `${{ inputs.body || github.event.release.body }}`
