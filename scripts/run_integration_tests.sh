@@ -546,9 +546,10 @@ run_patrol_tests() {
   if ! $PATROL_PREBUILT; then
     (cd "$EXAMPLE_DIR" && patrol build ios --simulator "$define" "${targets[@]}" >> "$run_log" 2>&1) || return 0
   fi
+  # Patrol matches --only against each file's group, which it names after the path in the form patrol_key gives.
   local only=()
   for test in "${tests[@]}"; do
-    only+=(--only "patrol_test/$test")
+    only+=(--only "patrol_test/$(patrol_key "$test")")
   done
   (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test-without-building -d "$device_id" "${ports[@]}" "${only[@]}" >> "$run_log" 2>&1)
   patrol_results "$run_log"
