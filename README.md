@@ -22,7 +22,7 @@ For information about how to add the SDK to your project, please check [this sec
 
 You can find minimal SDK integration information for your project in [this section of the documentation](https://support.count.ly/hc/en-us/articles/360037944212-Flutter#h_01H930GAQ5RGKSA3CTNVTBTDZF).
 
-For an example integration of this SDK, you can have a look [here](https://github.com/Countly/countly-sdk-flutter-bridge/tree/master/example).
+For an example integration of this SDK, you can have a look at the [example app](https://github.com/Countly/countly-sdk-flutter-bridge/tree/master/example).
 
 This SDK supports the following features:
 * [Analytics](https://support.count.ly/hc/en-us/articles/4431589003545-Analytics)
@@ -242,6 +242,42 @@ Countly.giveAllConsent();
 // remove all consent
 Countly.removeAllConsent();
 ```
+
+## Push notifications on the web
+
+The web platform subscribes through the browser's Push API, which needs two things your Android and
+iOS targets do not. If you load your own Web SDK build with `setWebSDKUrl`, it has to be 26.8.0 or newer.
+
+First, copy `countly_sw.js` into your application's `web` folder. The example application has one you
+can take as is; it imports the worker from the Web SDK release this plugin loads.
+
+Then give the SDK the VAPID public key from your application's settings in the Countly dashboard, and
+ask for permission from a user gesture such as a button tap. The browser refuses a permission prompt
+that does not come from one.
+
+```dart
+final CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY)
+  ..setConsentEnabled([CountlyConsent.push]);
+config.push.setVapidPublicKey('YOUR_VAPID_PUBLIC_KEY');
+await Countly.initWithConfig(config);
+
+// from a button tap
+await Countly.askForNotificationPermission();
+
+// to be told what happens to notifications on this origin
+Countly.onNotification((String notification) {
+  // a JSON object carrying "type" ("received", "clicked" or "closed"), the message and its payload
+  print(notification);
+});
+
+// to unsubscribe again, remembered across page loads
+await Countly.disablePushNotifications();
+```
+
+The SDK registers its worker under the `/countly-push/` scope, leaving the service worker Flutter
+registers at the root alone. If your application already runs a worker you would rather use, import
+`countly_sw.js` into it and set the scope you registered it under with
+`config.push.setServiceWorkerScope`.
 
 ## Acknowledgements
 

@@ -1,0 +1,125 @@
+name: Publish to pub.dev
+
+# pub.dev accepts automated publishing only from a run on a tag that matches the package's tag pattern:
+# "{{version}}" for countly_flutter and "{{version}}-np" for countly_flutter_np.
+# "Release" starts this workflow after a merge into master or master-np. A tag pushed by hand also starts it.
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-np'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to pub.dev
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write # pub.dev authenticates the upload with the GitHub OIDC token
+    steps:
+      - name: Checkout SDK code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check that the tag, the package and the CHANGELOG agree
+        run: |
+          python3 .github/scripts/release_tag.py "$GITHUB_REF_NAME"
+          python3 .github/scripts/check_version_consistency.py
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare the vendored iOS SDK
+        run: dart run scripts/sync_sdk_versions.dart
+
+      # The script stages the files it changes, so the comparison is with the tagged commit, not the index.
+      - name: Check that the package files are the tagged ones
+        run: git diff --exit-code --ignore-submodules=all HEAD
+
+      - name: Dry run the publish
+        run: flutter pub publish --dry-run 2>&1 | tee pub-dry-run.txt || true
+
+      - name: Check what the archive would carry
+        run: python3 .github/scripts/check_package_contents.py pub-dry-run.txt
+
+      # The pub.dev token made from the OIDC token is short lived, so it is made right before the upload.
+      - name: Set up the pub.dev token
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+
+      - name: Publish
+        run: flutter pub publish --force
+
+  release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+      url: ${{ steps.create.outputs.url }}
+      released_by: ${{ steps.create.outputs.released_by }}
+    steps:
+      - name: Checkout SDK code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Take the release notes from the CHANGELOG
+        id: notes
+        run: |
+          awk -v heading="## $GITHUB_REF_NAME" '$0 == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error file=CHANGELOG.md::the section \"## $GITHUB_REF_NAME\" is empty"
+            exit 1
+          fi
+          {
+            echo 'body<<CHANGELOG_SECTION_END'
+            cat notes.md
+            echo 'CHANGELOG_SECTION_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the release
+        id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-np) latest=false ;;
+            *) latest=true ;;
+          esac
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::notice::The release $GITHUB_REF_NAME already exists."
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --latest="$latest"
+          fi
+          echo "url=$(gh release view "$GITHUB_REF_NAME" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+          # A merge in GitHub makes the person who merged the release pull request the author of the tagged commit.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            by="$GITHUB_ACTOR"
+          else
+            by=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.author.login // empty')
+          fi
+          echo "released_by=${by:-$GITHUB_ACTOR}" >> "$GITHUB_OUTPUT"
+
+  # A release made with the workflow token starts no "release" workflow, so the notice is sent from here.
+  notice:
+    name: Send the release notice
+    needs: release
+    uses: ./.github/workflows/release_notice.yml
+    with:
+      tag_name: ${{ github.ref_name }}
+      body: ${{ needs.release.outputs.body }}
+      html_url: ${{ needs.release.outputs.url }}
+      actor: ${{ needs.release.outputs.released_by }}
+    secrets: inherit
