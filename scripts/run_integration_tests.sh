@@ -501,7 +501,14 @@ run_worker() {
 
 # ── Live Progress ────────────────────────────────────────────────────
 
-# Prints "<test>=passed" or "<test>=failed" for each Patrol result line in the log $1.
+# Prints the test path $1 the way Patrol reports it: every character of the path other than a letter, a digit, "_"
+# or "/" becomes "_", so "sc-AP-x/3.a_test.dart" is "sc_AP_x/3_a_test.dart".
+patrol_key() {
+  local name="${1%.dart}"
+  echo "$(echo "$name" | sed -E 's#[^A-Za-z0-9_/]#_#g').dart"
+}
+
+# Prints "<test>=passed" or "<test>=failed" for each Patrol result line in the log $1, with <test> as patrol_key gives it.
 patrol_results() {
   perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; print "$1 $2\n" if m{^(✅|❌) .* \(/(.+\.dart)\) \(\d+s\)$}' "$1" |
     while read -r mark path; do
@@ -563,10 +570,11 @@ run_patrol_worker() {
     echo "[W$worker_id] ▶ patrol run $((attempt + 1)): $(count_tests "$pending") test(s)" >> "$log_file"
     run_patrol_tests "$worker_id" "$platform" "$device_id" "$pending" "$run_log" >> "$results"
     cat "$run_log" >> "$log_file"
-    local left="$WORK_DIR/worker_${worker_id}.left" test
+    local left="$WORK_DIR/worker_${worker_id}.left" test key
     : > "$left"
     while IFS= read -r test; do
-      grep -q -F -x -e "$test=passed" -e "$test=failed" "$results" || echo "$test" >> "$left"
+      key=$(patrol_key "$test")
+      grep -q -F -x -e "$key=passed" -e "$key=failed" "$results" || echo "$test" >> "$left"
     done < "$pending"
     mv "$left" "$pending"
     [[ -s "$pending" && $attempt -lt $RETRY_INFRA ]] || break
@@ -576,7 +584,7 @@ run_patrol_worker() {
   done
   while IFS= read -r test; do
     [[ -z "$test" ]] && continue
-    if grep -q -F -x "$test=passed" "$results"; then
+    if grep -q -F -x "$(patrol_key "$test")=passed" "$results"; then
       echo "[W$worker_id] ✓ PASSED ($test)" >> "$log_file"
       cache_mark_passed "$test" "$platform"
       ((passed++))
