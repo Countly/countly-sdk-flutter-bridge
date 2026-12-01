@@ -28,8 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         flutter:
+          # The oldest version pubspec.yaml allows. It is only analyzed; the tests and builds start at 3.24.
+          - { version: "3.16.9", channel: "stable", label: "3.16.9, the oldest supported", targets: "lib", pubGet: "dart pub get --no-example" }
           # 3.24's `flutter pub get --no-example` still loads the example's package config and fails.
-          - { version: "3.24.0", channel: "stable", label: "3.24.0, the oldest checked", targets: "lib", pubGet: "dart pub get --no-example" }
+          - { version: "3.24.0", channel: "stable", label: "3.24.0, the oldest tested", targets: "lib", pubGet: "dart pub get --no-example" }
           # An empty version means the newest release of the channel.
           - { version: "", channel: "stable", label: "latest stable", targets: "lib example", pubGet: "flutter pub get" }
           - { version: "", channel: "beta", label: "beta", targets: "lib example", pubGet: "flutter pub get" }
@@ -65,7 +67,7 @@ jobs:
       fail-fast: false
       matrix:
         flutter:
-          - { version: "3.24.0", channel: "stable", label: "3.24.0, the oldest checked", pubGet: "dart pub get --no-example", latest: false }
+          - { version: "3.24.0", channel: "stable", label: "3.24.0, the oldest tested", pubGet: "dart pub get --no-example", latest: false }
           - { version: "", channel: "stable", label: "latest stable", pubGet: "flutter pub get", latest: true }
           - { version: "", channel: "beta", label: "beta", pubGet: "flutter pub get", latest: false }
     steps:
