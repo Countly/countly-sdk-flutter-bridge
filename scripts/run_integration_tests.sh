@@ -518,10 +518,12 @@ run_patrol_tests() {
   local targets=() tests=() test
   while IFS= read -r test; do
     [[ -z "$test" ]] && continue
-    targets+=(-t "integration_test/$test")
+    targets+=(-t "patrol_test/$test")
     tests+=("$test")
   done < "$test_list_file"
   [[ ${#tests[@]} -eq 0 ]] && return 0
+  # Patrol reads the tests through example/patrol_test, a link to integration_test: flutter test runs anything under
+  # integration_test/ on a device, which breaks Patrol's host-side discovery of the tests.
   # Patrol's own servers get ports apart from the in-app test server, as a simulator shares the Mac's network.
   local ports=(--test-server-port "$((8180 + 2 * worker_id))" --app-server-port "$((8181 + 2 * worker_id))")
   local define="--dart-define=TEST_SERVER_PORT=$((8080 + worker_id))"
@@ -542,7 +544,7 @@ run_patrol_tests() {
     test_log="$LOG_DIR/tests/${test//\//__}.log"
     xcrun simctl uninstall "$device_id" "$PATROL_BUNDLE_ID" > /dev/null 2>&1
     (cd "$EXAMPLE_DIR" && run_with_limit "$KILL_AFTER" patrol test-without-building -d "$device_id" "${ports[@]}" \
-      --only "integration_test/$test" > "$test_log" 2>&1)
+      --only "patrol_test/$test" > "$test_log" 2>&1)
     cat "$test_log" >> "$run_log"
     patrol_results "$test_log"
   done
@@ -825,7 +827,7 @@ if $PATROL_TARGETS; then
   discover_tests > /dev/null
   local target
   while IFS= read -r target; do
-    printf -- '-t integration_test/%s ' "$target"
+    printf -- '-t patrol_test/%s ' "$target"
   done < <(select_auto_tests)
   echo ""
   return 0

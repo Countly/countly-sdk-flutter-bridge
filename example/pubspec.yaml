@@ -35,7 +35,7 @@ dev_dependencies:
 # Patrol runs each integration test in its own app process from one build: scripts/run_integration_tests.sh --patrol.
 patrol:
   app_name: Countly Flutter Demo
-  test_directory: integration_test
+  test_directory: patrol_test
   emit_test_manifest: true
   android:
     package_name: com.countly.demo
