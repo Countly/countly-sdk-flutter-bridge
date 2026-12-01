@@ -22,7 +22,7 @@ concurrency:
 
 # The example's integration tests run through scripts/run_integration_tests.sh --patrol, and every test runs in a new
 # app process with its app data wiped. Android builds the app once per shard and the orchestrator wipes the data; iOS
-# builds it once for all shards and installs it again before each test. Only the automatic categories run here: the
+# builds it once for all shards and the example app wipes its own data when Patrol launches it. Only the automatic categories run here: the
 # light tests, and the server tests, which start their own server inside the app. The remote config tests need a real
 # Countly server and the manual tests move the app to the background, so they stay local. Shards are balanced by the
 # test durations in scripts/config/integration_test_durations.txt. A test run that does not end within its time limit

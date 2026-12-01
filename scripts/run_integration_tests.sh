@@ -41,7 +41,7 @@
 #
 # Patrol:
 #   --patrol            Run each device's tests with Patrol: one build, then every test in a new app process
-#                       with its app data wiped (Android: the orchestrator, iOS: a new install per test)
+#                       with its app data wiped (Android: the orchestrator, iOS: the example app at launch)
 #   --patrol-targets    Print the -t flags of the selected tests for patrol build, without looking for devices
 #   --patrol-prebuilt   iOS: use the app an earlier `patrol build ios --simulator` built for the same tests
 #
@@ -87,7 +87,6 @@ CONNECT_TIMEOUT=0
 USE_PATROL=false
 PATROL_TARGETS=false
 PATROL_PREBUILT=false
-PATROL_BUNDLE_ID="com.countly.demo"
 DURATIONS_FILE="$SCRIPT_DIR/config/integration_test_durations.txt"
 PER_TEST_OVERHEAD=15
 
@@ -518,10 +517,9 @@ patrol_results() {
     done
 }
 
-# Runs the tests in $4 with Patrol and prints each test's result as patrol_results does. A test with no result,
-# because the build failed or the run stopped, prints nothing. Android runs them in one call, where the orchestrator
-# starts every test in a new process with its app data wiped. iOS builds once, then installs the app again before
-# each test: Patrol's own --full-isolation removes the app by tapping through SpringBoard, which hangs on CI.
+# Runs the tests in $4 with Patrol in one call and prints each test's result as patrol_results does. A test with no
+# result, because the build failed or the run stopped, prints nothing. Every test starts a new app process with its
+# app data wiped: on Android the orchestrator clears it, on iOS the example app deletes it when Patrol launches it.
 run_patrol_tests() {
   local worker_id="$1" platform="$2" device_id="$3" test_list_file="$4" run_log="$5"
   local targets=() tests=() test
@@ -538,9 +536,9 @@ run_patrol_tests() {
   local define="--dart-define=TEST_SERVER_PORT=$((8080 + worker_id))"
   export PATROL_ANALYTICS_ENABLED=false
   : > "$run_log"
+  local limit=0
+  [[ $KILL_AFTER -gt 0 ]] && limit=$(( KILL_AFTER + ${#tests[@]} * 300 ))
   if [[ "$platform" != "ios" ]]; then
-    local limit=0
-    [[ $KILL_AFTER -gt 0 ]] && limit=$(( KILL_AFTER + ${#tests[@]} * 300 ))
     (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test -d "$device_id" "$define" "${ports[@]}" "${targets[@]}" >> "$run_log" 2>&1)
     patrol_results "$run_log"
     return 0
@@ -548,15 +546,12 @@ run_patrol_tests() {
   if ! $PATROL_PREBUILT; then
     (cd "$EXAMPLE_DIR" && patrol build ios --simulator "$define" "${targets[@]}" >> "$run_log" 2>&1) || return 0
   fi
-  local test_log
+  local only=()
   for test in "${tests[@]}"; do
-    test_log="$LOG_DIR/tests/${test//\//__}.log"
-    xcrun simctl uninstall "$device_id" "$PATROL_BUNDLE_ID" > /dev/null 2>&1
-    (cd "$EXAMPLE_DIR" && run_with_limit "$KILL_AFTER" patrol test-without-building -d "$device_id" "${ports[@]}" \
-      --only "patrol_test/$test" > "$test_log" 2>&1)
-    cat "$test_log" >> "$run_log"
-    patrol_results "$test_log"
+    only+=(--only "patrol_test/$test")
   done
+  (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test-without-building -d "$device_id" "${ports[@]}" "${only[@]}" >> "$run_log" 2>&1)
+  patrol_results "$run_log"
 }
 
 # The --patrol form of run_worker: runs the device's tests with Patrol, retries the tests that reported no result
