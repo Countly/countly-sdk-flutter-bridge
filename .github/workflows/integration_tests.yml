@@ -12,12 +12,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Patrol CLI sends usage analytics unless told not to.
+env:
+  PATROL_ANALYTICS_ENABLED: "false"
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The example's integration tests run through scripts/run_integration_tests.sh, which builds and starts the
-# example app once per test file. Only the automatic categories run here: the light tests, and the server
+# The example's integration tests run through scripts/run_integration_tests.sh --patrol: Patrol builds the example
+# app once per job and runs every test in a new app process with its app data wiped. Only the automatic categories run here: the light tests, and the server
 # tests, which start their own server inside the app. The remote config tests need a real Countly server and
 # the manual tests move the app to the background, so they stay local. Each platform's tests are split into
 # shards that run in parallel. A test whose app does not connect to the test runner within 2 minutes after its
@@ -43,6 +47,7 @@ jobs:
         with:
           java-version: "17"
           distribution: temurin
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -61,28 +66,51 @@ jobs:
         working-directory: example
         run: flutter pub get
 
+      # The CLI version must match the patrol version pinned in example/pubspec.yaml; patrol checks the pair.
+      - name: Install the Patrol CLI
+        run: dart pub global activate patrol_cli 4.10.0
+
+      # A booted emulator snapshot, so later jobs start the emulator in seconds instead of a cold boot.
+      - name: Restore the emulator snapshot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64
+
+      - name: Create the emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "Created the emulator snapshot."
+
       - name: Run the tests on an Android emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_integration_tests.sh --light --server --fresh --kill-after 600 --connect-timeout 120 --retry-infra 2 --shard ${{ matrix.shard }}/4
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_integration_tests.sh --patrol --light --server --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
 
-      # Flutter ends a passing test's output with "All tests passed!" on Android and "1 test passed." on iOS;
-      # any other log is a failed or stopped test.
+      # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests
         if: failure()
         run: |
-          for log in $(grep -L -E "All tests passed!|[0-9]+ tests? passed\." test_results/*/tests/*.log 2>/dev/null); do
+          for log in test_results/*/tests/patrol_*.log; do
+            [ -f "$log" ] || continue
             echo "::group::$log"
-            tail -n 120 "$log"
-            if [ -f "${log%.log}.device.txt" ]; then
-              echo "-- simulator diagnostics"
-              tail -n 120 "${log%.log}.device.txt"
-            fi
+            perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" | grep -v -E "^(RQ|EQ): |^\[(CountlyFlutter|Test Server)\]" | tail -n 300
             echo "::endgroup::"
           done
 
@@ -123,8 +151,13 @@ jobs:
         working-directory: example
         run: flutter pub get
 
+      # The CLI version must match the patrol version pinned in example/pubspec.yaml; patrol checks the pair.
+      - name: Install the Patrol CLI
+        run: dart pub global activate patrol_cli 4.10.0
+
       # The newest iPhone of the newest iOS runtime that the active Xcode's simulator SDK supports: the image
       # also has newer runtimes, for its newer Xcode versions.
+      # The simulator boots while Patrol builds the app, which needs no booted device.
       - name: Boot an iOS simulator
         run: |
           set -euo pipefail
@@ -141,24 +174,28 @@ jobs:
           print(phones[-1]["udid"])
           ' "$sdk")"
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Build the tests for the iOS simulator
+        working-directory: example
+        run: patrol build ios --simulator --dart-define=TEST_SERVER_PORT=8080 $(bash ../scripts/run_integration_tests.sh --light --server --shard ${{ matrix.shard }}/4 --patrol-targets)
+
+      - name: Wait for the iOS simulator
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl list devices booted
 
       - name: Run the tests on the iOS simulator
-        run: bash scripts/run_integration_tests.sh --light --server --fresh --kill-after 600 --connect-timeout 120 --retry-infra 2 --shard ${{ matrix.shard }}/4
+        run: bash scripts/run_integration_tests.sh --patrol --patrol-prebuilt --light --server --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
 
-      # Flutter ends a passing test's output with "All tests passed!" on Android and "1 test passed." on iOS;
-      # any other log is a failed or stopped test.
+      # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests
         if: failure()
         run: |
-          for log in $(grep -L -E "All tests passed!|[0-9]+ tests? passed\." test_results/*/tests/*.log 2>/dev/null); do
+          for log in test_results/*/tests/patrol_*.log; do
+            [ -f "$log" ] || continue
             echo "::group::$log"
-            tail -n 120 "$log"
-            if [ -f "${log%.log}.device.txt" ]; then
-              echo "-- simulator diagnostics"
-              tail -n 120 "${log%.log}.device.txt"
-            fi
+            perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" | grep -v -E "^(RQ|EQ): |^\[(CountlyFlutter|Test Server)\]" | tail -n 300
             echo "::endgroup::"
           done
 
