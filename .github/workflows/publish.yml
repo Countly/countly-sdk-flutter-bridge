@@ -9,11 +9,6 @@ on:
       - '[0-9]+.[0-9]+.[0-9]+'
       - '[0-9]+.[0-9]+.[0-9]+-np'
   workflow_dispatch:
-    inputs:
-      released_by:
-        description: The user the release notice names
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -75,6 +70,7 @@ jobs:
     outputs:
       body: ${{ steps.notes.outputs.body }}
       url: ${{ steps.create.outputs.url }}
+      released_by: ${{ steps.create.outputs.released_by }}
     steps:
       - name: Checkout SDK code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -108,6 +104,13 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --latest="$latest"
           fi
           echo "url=$(gh release view "$GITHUB_REF_NAME" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+          # A merge in GitHub makes the person who merged the release pull request the author of the tagged commit.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            by="$GITHUB_ACTOR"
+          else
+            by=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.author.login // empty')
+          fi
+          echo "released_by=${by:-$GITHUB_ACTOR}" >> "$GITHUB_OUTPUT"
 
   # A release made with the workflow token starts no "release" workflow, so the notice is sent from here.
   notice:
@@ -118,5 +121,5 @@ jobs:
       tag_name: ${{ github.ref_name }}
       body: ${{ needs.release.outputs.body }}
       html_url: ${{ needs.release.outputs.url }}
-      actor: ${{ inputs.released_by || github.actor }}
+      actor: ${{ needs.release.outputs.released_by }}
     secrets: inherit
