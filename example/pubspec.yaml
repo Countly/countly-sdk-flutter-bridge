@@ -30,6 +30,17 @@ dev_dependencies:
     sdk: flutter
   flutter_foreground_task: 6.2.0
   flutter_lints: ^3.0.0
+  patrol: 4.12.0
+
+# Patrol runs each integration test in its own app process from one build: scripts/run_integration_tests.sh --patrol.
+patrol:
+  app_name: Countly Flutter Demo
+  test_directory: integration_test
+  emit_test_manifest: true
+  android:
+    package_name: com.countly.demo
+  ios:
+    bundle_id: com.countly.demo
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
