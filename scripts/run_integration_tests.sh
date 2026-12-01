@@ -39,6 +39,12 @@
 #   --filter PATTERN    Only run tests whose path matches PATTERN (regex)
 #   --shard I/N         Run only shard I of N (1-based): every Nth automatic test, for parallel CI jobs
 #
+# Patrol:
+#   --patrol            Run each device's tests with Patrol: one build, then every test in a new app process
+#                       with its app data wiped (Android: the orchestrator, iOS: a new install per test)
+#   --patrol-targets    Print the -t flags of the selected tests for patrol build, without looking for devices
+#   --patrol-prebuilt   iOS: use the app an earlier `patrol build ios --simulator` built for the same tests
+#
 # Output:
 #   Logs saved to test_results/<timestamp>/ in the project root:
 #     worker_N.log           Full output per device
@@ -78,6 +84,10 @@ SHARD=""
 KILL_AFTER=0
 RETRY_INFRA=0
 CONNECT_TIMEOUT=0
+USE_PATROL=false
+PATROL_TARGETS=false
+PATROL_PREBUILT=false
+PATROL_BUNDLE_ID="com.countly.demo"
 
 # Colors (bold)
 RED='\033[1;31m'
@@ -412,6 +422,11 @@ run_worker() {
     echo ""
   } > "$log_file"
 
+  if $USE_PATROL; then
+    run_patrol_worker "$worker_id" "$device" "$test_list_file" "$log_file" "$result_file" "$start_time"
+    return $?
+  fi
+
   while IFS= read -r test; do
     [[ -z "$test" ]] && continue
 
@@ -485,6 +500,126 @@ run_worker() {
 }
 
 # ── Live Progress ────────────────────────────────────────────────────
+
+# Prints "<test>=passed" or "<test>=failed" for each Patrol result line in the log $1.
+patrol_results() {
+  perl -ne 's/\e\[[0-9;]*[A-Za-z]//g; print "$1 $2\n" if m{^(✅|❌) .* \(/(.+\.dart)\) \(\d+s\)$}' "$1" |
+    while read -r mark path; do
+      [[ "$mark" == "✅" ]] && echo "$path=passed" || echo "$path=failed"
+    done
+}
+
+# Runs the tests in $4 with Patrol and prints each test's result as patrol_results does. A test with no result,
+# because the build failed or the run stopped, prints nothing. Android runs them in one call, where the orchestrator
+# starts every test in a new process with its app data wiped. iOS builds once, then installs the app again before
+# each test: Patrol's own --full-isolation removes the app by tapping through SpringBoard, which hangs on CI.
+run_patrol_tests() {
+  local worker_id="$1" platform="$2" device_id="$3" test_list_file="$4" run_log="$5"
+  local targets=() tests=() test
+  while IFS= read -r test; do
+    [[ -z "$test" ]] && continue
+    targets+=(-t "integration_test/$test")
+    tests+=("$test")
+  done < "$test_list_file"
+  [[ ${#tests[@]} -eq 0 ]] && return 0
+  # Patrol's own servers get ports apart from the in-app test server, as a simulator shares the Mac's network.
+  local ports=(--test-server-port "$((8180 + 2 * worker_id))" --app-server-port "$((8181 + 2 * worker_id))")
+  local define="--dart-define=TEST_SERVER_PORT=$((8080 + worker_id))"
+  export PATROL_ANALYTICS_ENABLED=false
+  : > "$run_log"
+  if [[ "$platform" != "ios" ]]; then
+    local limit=0
+    [[ $KILL_AFTER -gt 0 ]] && limit=$(( KILL_AFTER + ${#tests[@]} * 300 ))
+    (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test -d "$device_id" "$define" "${ports[@]}" "${targets[@]}" >> "$run_log" 2>&1)
+    patrol_results "$run_log"
+    return 0
+  fi
+  if ! $PATROL_PREBUILT; then
+    (cd "$EXAMPLE_DIR" && patrol build ios --simulator "$define" "${targets[@]}" >> "$run_log" 2>&1) || return 0
+  fi
+  local test_log
+  for test in "${tests[@]}"; do
+    test_log="$LOG_DIR/tests/${test//\//__}.log"
+    xcrun simctl uninstall "$device_id" "$PATROL_BUNDLE_ID" > /dev/null 2>&1
+    (cd "$EXAMPLE_DIR" && run_with_limit "$KILL_AFTER" patrol test-without-building -d "$device_id" "${ports[@]}" \
+      --only "integration_test/$test" > "$test_log" 2>&1)
+    cat "$test_log" >> "$run_log"
+    patrol_results "$test_log"
+  done
+}
+
+# The --patrol form of run_worker: runs the device's tests with Patrol, retries the tests that reported no result
+# up to --retry-infra times, and writes the same result file and cache entries as run_worker.
+run_patrol_worker() {
+  local worker_id="$1" device="$2" test_list_file="$3" log_file="$4" result_file="$5" start_time="$6"
+  local platform="${device%%:*}" device_id="${device#*:}" passed=0 failed=0 failed_tests=() attempt=0
+  local pending="$WORK_DIR/worker_${worker_id}.pending" results="$WORK_DIR/worker_${worker_id}.patrol"
+  grep -v '^$' "$test_list_file" > "$pending"
+  : > "$results"
+  while [[ -s "$pending" ]]; do
+    local run_log="$LOG_DIR/tests/patrol_w${worker_id}_run$((attempt + 1)).log"
+    echo "[W$worker_id] ▶ patrol run $((attempt + 1)): $(count_tests "$pending") test(s)" >> "$log_file"
+    run_patrol_tests "$worker_id" "$platform" "$device_id" "$pending" "$run_log" >> "$results"
+    cat "$run_log" >> "$log_file"
+    local left="$WORK_DIR/worker_${worker_id}.left" test
+    : > "$left"
+    while IFS= read -r test; do
+      grep -q -F -x -e "$test=passed" -e "$test=failed" "$results" || echo "$test" >> "$left"
+    done < "$pending"
+    mv "$left" "$pending"
+    [[ -s "$pending" && $attempt -lt $RETRY_INFRA ]] || break
+    attempt=$((attempt + 1))
+    echo "[W$worker_id] ↻ RETRY $attempt: $(count_tests "$pending") test(s) reported no result" >> "$log_file"
+    restart_simulator_for_retry "$platform" "$device_id"
+  done
+  while IFS= read -r test; do
+    [[ -z "$test" ]] && continue
+    if grep -q -F -x "$test=passed" "$results"; then
+      echo "[W$worker_id] ✓ PASSED ($test)" >> "$log_file"
+      cache_mark_passed "$test" "$platform"
+      ((passed++))
+    else
+      echo "[W$worker_id] ✗ FAILED ($test)" >> "$log_file"
+      cache_mark_failed "$test" "$platform"
+      ((failed++))
+      failed_tests+=("$test")
+    fi
+  done < "$test_list_file"
+  {
+    echo "worker=$worker_id"
+    echo "device=$device"
+    echo "passed=$passed"
+    echo "failed=$failed"
+    echo "time=$(( SECONDS - start_time ))"
+    for test in "${failed_tests[@]+"${failed_tests[@]}"}"; do
+      echo "failed_test=$test"
+    done
+  } > "$result_file"
+  return $failed
+}
+
+# Prints the automatic tests of the chosen categories, one per line, keeping only this job's tests with --shard.
+# A shard keeps every Nth test, so parallel jobs get similar mixes of light and server tests.
+select_auto_tests() {
+  local tests=() category t i
+  for category in light server rc; do
+    case "$category" in
+      light)  $RUN_LIGHT || continue ;;
+      server) $RUN_SERVER || continue ;;
+      rc)     $RUN_RC || continue ;;
+    esac
+    while IFS= read -r t; do [[ -n "$t" ]] && tests+=("$t"); done < "$WORK_DIR/tests_${category}.txt"
+  done
+  local shard_index=1 shard_count=1
+  if [[ -n "$SHARD" ]]; then
+    shard_index=${SHARD%/*}
+    shard_count=${SHARD#*/}
+  fi
+  for i in "${!tests[@]}"; do
+    (( i % shard_count == shard_index - 1 )) && echo "${tests[$i]}"
+  done
+  return 0
+}
 
 show_live_progress() {
   local num_workers="$1"
@@ -630,8 +765,11 @@ while [[ $# -gt 0 ]]; do
     --kill-after)   KILL_AFTER="$2"; shift 2 ;;
     --retry-infra)  RETRY_INFRA="$2"; shift 2 ;;
     --connect-timeout) CONNECT_TIMEOUT="$2"; shift 2 ;;
+    --patrol)       USE_PATROL=true; shift ;;
+    --patrol-targets) PATROL_TARGETS=true; HAS_CATEGORY=true; shift ;;
+    --patrol-prebuilt) PATROL_PREBUILT=true; shift ;;
     -h|--help)
-      head -54 "$0" | tail -n +2 | sed 's/^# \?//'
+      head -60 "$0" | tail -n +2 | sed 's/^# \?//'
       exit 0 ;;
     *)
       echo "Unknown option: $1 (use --help)"; exit 1 ;;
@@ -681,6 +819,17 @@ if $CLEAR_CACHE; then
 fi
 
 WORK_DIR=$(mktemp -d)
+
+# Prints Patrol's target flags for the selected tests, for a build step before any device is ready.
+if $PATROL_TARGETS; then
+  discover_tests > /dev/null
+  local target
+  while IFS= read -r target; do
+    printf -- '-t integration_test/%s ' "$target"
+  done < <(select_auto_tests)
+  echo ""
+  return 0
+fi
 
 echo -e "${WHITE}Countly Flutter SDK - Integration Test Runner${NC}"
 echo ""
@@ -795,31 +944,9 @@ done
 echo -e "  ${DIM}Active platforms: ${ACTIVE_PLATFORMS[*]}${NC}"
 
 # Build per-platform filtered test lists (each platform uses its own cache)
-# Collect all tests to run per category first
 local ALL_AUTO_TESTS=()
-for category in light server rc; do
-  local should_run=false
-  case "$category" in
-    light)  $RUN_LIGHT && should_run=true ;;
-    server) $RUN_SERVER && should_run=true ;;
-    rc)     $RUN_RC && should_run=true ;;
-  esac
-  if $should_run; then
-    while IFS= read -r t; do [[ -n "$t" ]] && ALL_AUTO_TESTS+=("$t"); done < "$WORK_DIR/tests_${category}.txt"
-  fi
-done
-
-# A shard keeps every Nth test, so parallel jobs get similar mixes of light and server tests.
-if [[ -n "$SHARD" ]]; then
-  local shard_index=${SHARD%/*} shard_count=${SHARD#*/} shard_tests=() i
-  for i in "${!ALL_AUTO_TESTS[@]}"; do
-    if (( i % shard_count == shard_index - 1 )); then
-      shard_tests+=("${ALL_AUTO_TESTS[$i]}")
-    fi
-  done
-  ALL_AUTO_TESTS=("${shard_tests[@]+"${shard_tests[@]}"}")
-  echo -e "  ${DIM}Shard $SHARD: ${#ALL_AUTO_TESTS[@]} automatic test(s)${NC}"
-fi
+while IFS= read -r t; do [[ -n "$t" ]] && ALL_AUTO_TESTS+=("$t"); done < <(select_auto_tests)
+[[ -n "$SHARD" ]] && echo -e "  ${DIM}Shard $SHARD: ${#ALL_AUTO_TESTS[@]} automatic test(s)${NC}"
 
 local ALL_MANUAL_TESTS=()
 if $RUN_MANUAL; then
