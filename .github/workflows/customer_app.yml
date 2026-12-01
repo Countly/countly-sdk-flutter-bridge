@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         flutter:
-          # The last patch of 3.24, the oldest minor version pubspec.yaml allows.
+          # The last patch of 3.24, the oldest tested minor version. pubspec.yaml allows 3.16, which build.yml analyzes.
           - { version: "3.24.5", label: "3.24" }
           # An empty version means the newest release of the channel.
           - { version: "", label: "latest stable" }

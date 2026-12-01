@@ -62,10 +62,9 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
-          RELEASED_BY: ${{ github.event.pull_request.merged_by.login }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git tag "$TAG" "$COMMIT"
           git push origin "refs/tags/$TAG"
-          gh workflow run publish.yml --ref "$TAG" -f released_by="$RELEASED_BY"
+          gh workflow run publish.yml --ref "$TAG"
           echo "::notice::Tagged $TAG on $COMMIT and started Publish to pub.dev on it."
