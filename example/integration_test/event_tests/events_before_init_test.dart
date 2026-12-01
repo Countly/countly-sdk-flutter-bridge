@@ -2,15 +2,14 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// Events recorded before init, and events without a key, are dropped with an error log
 /// instead of throwing or reaching the native SDKs.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Events before init or without a key never reach the event queue', (WidgetTester tester) async {
+  patrolTest('Events before init or without a key never reach the event queue', (PatrolIntegrationTester $) async {
     // Keys are unique per run because the event queue survives between runs on a device.
     final String run = DateTime.now().millisecondsSinceEpoch.toString();
 

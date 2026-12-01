@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
@@ -9,8 +9,7 @@ import 'sbs_utils.dart';
 ///This test calls all features possible
 ///It is base test, tries to show how features working without SBS and defaults
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_200D_test', (WidgetTester tester) async {
+  patrolTest('SBS_200D_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,

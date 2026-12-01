@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 import 'dart:io';
 
 /// Check if no session requests generated
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('202_CR_CG_M', (WidgetTester tester) async {
+  patrolTest('202_CR_CG_M', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).enableManualSessionHandling().setRequiresConsent(true);
     await Countly.initWithConfig(config);

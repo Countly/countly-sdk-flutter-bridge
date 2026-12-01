@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Check if setting setMaxKeyLength to 1 truncates the keys (except internal keys)
@@ -17,8 +17,7 @@ import '../utils.dart';
 
 const int MAX_KEY_LENGTH = 1;
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK with setMaxKeyLength', (WidgetTester tester) async {
+  patrolTest('Init SDK with setMaxKeyLength', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.sdkInternalLimits.setMaxKeyLength(MAX_KEY_LENGTH);

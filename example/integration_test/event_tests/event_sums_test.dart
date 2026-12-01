@@ -2,15 +2,14 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// Event sums keep their exact value on the way to the native SDKs, and the deprecated map
 /// calls read whole-number and text values instead of falling back to 0 or 1.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Event sums and counts reach the event queue unchanged', (WidgetTester tester) async {
+  patrolTest('Event sums and counts reach the event queue unchanged', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
     // Keys are unique per run because the event queue survives between runs on a device.
     final String run = DateTime.now().millisecondsSinceEpoch.toString();

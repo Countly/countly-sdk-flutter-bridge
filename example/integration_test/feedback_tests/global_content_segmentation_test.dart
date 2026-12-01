@@ -3,15 +3,14 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// The global content segmentation is recorded with the events of a feedback widget reported
 /// manually, the widget's own answers keep their values, and an empty map clears it.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Global content segmentation is recorded with feedback widget events', (WidgetTester tester) async {
+  patrolTest('Global content segmentation is recorded with feedback widget events', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServer(requestArray, customHandler: (HttpRequest request, Map<String, List<String>> queryParams, HttpResponse response) async {
       Object answer = {'result': 'Success'};

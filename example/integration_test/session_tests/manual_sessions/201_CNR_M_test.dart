@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 
 /// Check if manual end_session calls are:
@@ -11,8 +11,8 @@ import '../../utils.dart';
 /// Check if begin_session calls are:
 /// -  not send if there is a session ongoing
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('201_CNR_M_test', (WidgetTester tester) async {
+  patrolTest('201_CNR_M_test', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).enableManualSessionHandling();
     await Countly.initWithConfig(config);

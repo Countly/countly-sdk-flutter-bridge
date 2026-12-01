@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 import 'dart:convert';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('213_CR_CG_MS_init_in_background_test', (WidgetTester tester) async {
+  patrolTest('213_CR_CG_MS_init_in_background_test', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     FlutterForegroundTask.minimizeApp();
     await tester.pump(Duration(seconds: 2));
 

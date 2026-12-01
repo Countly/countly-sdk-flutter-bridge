@@ -2,14 +2,13 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 
 /// Check when no consent is required and manual session handling is enabled, the behavior of the SDK
 /// details of the requests are mentioned below
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('207_CNR_M_id_change', (WidgetTester tester) async {
+  patrolTest('207_CNR_M_id_change', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).enableManualSessionHandling();
     await Countly.initWithConfig(config);

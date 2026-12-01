@@ -3,15 +3,14 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
 
 /// use auto sessions for showing session update
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_200C_test', (WidgetTester tester) async {
+  patrolTest('SBS_200C_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,

@@ -1,14 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// The deprecated "storedRequestsLimit" has no effect, so the request queue still keeps every
 /// request while the server is unreachable.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('storedRequestsLimit does not limit the request queue', (WidgetTester tester) async {
+  patrolTest('storedRequestsLimit does not limit the request queue', (PatrolIntegrationTester $) async {
     expect(await Countly.storedRequestsLimit(), 'storedRequestsLimit: deprecated, no effect');
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY)
       ..setLoggingEnabled(true)

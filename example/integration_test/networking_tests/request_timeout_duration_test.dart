@@ -1,6 +1,6 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 import '../views_tests/view_utils.dart';
 
@@ -8,9 +8,8 @@ import '../views_tests/view_utils.dart';
 /// Verifies that the SDK initializes correctly with the option set
 /// and that requests are attempted.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('requestTimeoutDuration_test', (WidgetTester tester) async {
+  patrolTest('requestTimeoutDuration_test', (PatrolIntegrationTester $) async {
     // Create a server that delays response by 3 seconds
     // This is longer than the timeout we will set (1 second)
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];

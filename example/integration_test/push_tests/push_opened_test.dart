@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
@@ -11,8 +11,7 @@ import '../utils.dart';
 /// and the index of the clicked action. In Android onNotification does not get the click; in iOS it
 /// does, as before.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('A clicked push notification reaches onNotificationOpened once, with the clicked action', (WidgetTester tester) async {
+  patrolTest('A clicked push notification reaches onNotificationOpened once, with the clicked action', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
     // Android gets the FCM data map, iOS the APNs payload with the Countly part under "c".
     final Map<String, Object> payload = Platform.isIOS

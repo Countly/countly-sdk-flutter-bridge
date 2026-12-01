@@ -1,14 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import 'utils.dart';
 
 /// A device ID with characters that need URL encoding comes back from getID exactly as it was
 /// set, so passing it back to the SDK keeps the same user.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('getID returns device IDs with special characters as they were set', (WidgetTester tester) async {
+  patrolTest('getID returns device IDs with special characters as they were set', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
 
     await Countly.instance.deviceId.changeWithoutMerge('user@example.com');

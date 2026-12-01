@@ -1,14 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// A session update delay below one second is ignored, so the default delay applies and the SDK
 /// does not queue session updates continuously.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('A session update delay below 1 second is ignored', (WidgetTester tester) async {
+  patrolTest('A session update delay below 1 second is ignored', (PatrolIntegrationTester $) async {
     final CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY)..setLoggingEnabled(true);
     config.setUpdateSessionTimerDelay(0);
     expect(config.sessionUpdateTimerDelay, isNull);

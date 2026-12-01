@@ -1,11 +1,10 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('rc_ab tests with CR_CNG_AT_C', (WidgetTester tester) async {
+  patrolTest('rc_ab tests with CR_CNG_AT_C', (PatrolIntegrationTester $) async {
     rcCounter = 0;
     rcCounterInternal = 0;
     // Initialize the SDK

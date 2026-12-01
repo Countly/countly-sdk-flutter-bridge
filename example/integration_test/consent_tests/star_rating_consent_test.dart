@@ -3,15 +3,14 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// The star rating consent controls the star rating dialog. On iOS that dialog follows the
 /// feedback consent, so giving or removing "star-rating" gives or removes "feedback" there.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('The star-rating consent is reported and, on iOS, carries the feedback consent', (WidgetTester tester) async {
+  patrolTest('The star-rating consent is reported and, on iOS, carries the feedback consent', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY)
       ..setLoggingEnabled(true)
       ..setRequiresConsent(true));

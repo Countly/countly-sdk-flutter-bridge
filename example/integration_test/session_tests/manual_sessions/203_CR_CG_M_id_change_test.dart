@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 
 /// Check when consent is required (&given) and manual session handling is enabled, the behavior of the SDK
 /// details of the requests are mentioned below
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('203_CR_CG_M_id_change', (WidgetTester tester) async {
+  patrolTest('203_CR_CG_M_id_change', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).enableManualSessionHandling().setRequiresConsent(true).giveAllConsents();
     await Countly.initWithConfig(config);

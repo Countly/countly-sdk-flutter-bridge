@@ -1,7 +1,7 @@
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
@@ -13,8 +13,7 @@ import 'sbs_utils.dart';
 /// - Boundary values for czi (>= 16), bom_rqp (0.0 < x < 1.0), dort (>= 0)
 /// - Invalid filter types (non-array for eb, non-object for esb) should be rejected
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_202C_test', (WidgetTester tester) async {
+  patrolTest('SBS_202C_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
 
     // Server provides whitelists — these should override stored blacklists

@@ -2,15 +2,14 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// User properties keep their types, predefined keys land in predefined fields, and a second
 /// setUserProperties call adds to the custom properties of the first instead of replacing them.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('User properties keep their types and predefined keys', (WidgetTester tester) async {
+  patrolTest('User properties keep their types and predefined keys', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
     // Values are unique per run because the request queue survives between runs on a device.
     final String run = DateTime.now().millisecondsSinceEpoch.toString();

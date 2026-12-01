@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
@@ -13,8 +13,7 @@ import 'sbs_utils.dart';
 /// - Segmentation blacklist removes specific segmentation keys globally
 /// - Event segmentation whitelist allows only specific segmentation keys per event
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_200E_test', (WidgetTester tester) async {
+  patrolTest('SBS_200E_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,

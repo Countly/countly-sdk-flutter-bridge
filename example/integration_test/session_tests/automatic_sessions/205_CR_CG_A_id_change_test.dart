@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('205_CR_CG_A_id_change', (WidgetTester tester) async {
+  patrolTest('205_CR_CG_A_id_change', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).setRequiresConsent(true).giveAllConsents();
     await Countly.initWithConfig(config);

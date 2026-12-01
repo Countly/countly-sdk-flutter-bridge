@@ -3,16 +3,15 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// With the backoff mechanism disabled, a slow server does not hold back the requests after a slow
 /// response, so the queue that BM_201A keeps for over a minute is sent as fast as the server answers.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('BM_203_backoffDisabled', (WidgetTester tester) async {
+  patrolTest('BM_203_backoffDisabled', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     // The SDKs apply the developer's backoff choice once the server has sent behavior settings, so those answer at once.
     await createServer(requestArray, customHandler: (HttpRequest request, Map<String, List<String>> params, HttpResponse response) async {

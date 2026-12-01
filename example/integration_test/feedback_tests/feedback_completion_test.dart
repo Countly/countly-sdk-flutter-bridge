@@ -1,14 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// Feedback and rating calls complete, with an error where one applies, when the SDK cannot
 /// show anything: no consent and an unknown widget. None of them may leave the app waiting.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Feedback and rating calls complete without consent or a known widget', (WidgetTester tester) async {
+  patrolTest('Feedback and rating calls complete without consent or a known widget', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).setRequiresConsent(true));
     const Duration limit = Duration(seconds: 10);
 
