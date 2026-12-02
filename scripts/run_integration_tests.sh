@@ -503,6 +503,20 @@ run_worker() {
 
 # ── Live Progress ────────────────────────────────────────────────────
 
+# Waits until no other worker runs Patrol. Every Patrol call regenerates the same test bundle, manifest and native
+# test classes in the example app, so a second call at the same time would build or run the other worker's tests.
+acquire_patrol_lock() {
+  until mkdir "$WORK_DIR/patrol.lock" 2>/dev/null; do
+    sleep 5
+  done
+}
+
+# Lets the next worker run Patrol.
+release_patrol_lock() {
+  rmdir "$WORK_DIR/patrol.lock" 2>/dev/null
+  return 0
+}
+
 # Prints the test path $1 the way Patrol reports it: every character of the path other than a letter, a digit, "_"
 # or "/" becomes "_", so "sc-AP-x/3.a_test.dart" is "sc_AP_x/3_a_test.dart".
 patrol_key() {
@@ -569,7 +583,9 @@ run_patrol_worker() {
   while [[ -s "$pending" ]]; do
     local run_log="$LOG_DIR/tests/patrol_w${worker_id}_run$((attempt + 1)).log"
     echo "[W$worker_id] ▶ patrol run $((attempt + 1)): $(count_tests "$pending") test(s)" >> "$log_file"
+    acquire_patrol_lock
     run_patrol_tests "$worker_id" "$platform" "$device_id" "$pending" "$run_log" >> "$results"
+    release_patrol_lock
     cat "$run_log" >> "$log_file"
     local left="$WORK_DIR/worker_${worker_id}.left" test key
     : > "$left"
@@ -1049,7 +1065,13 @@ for p in "${ACTIVE_PLATFORMS[@]}"; do
   done
 
   local num_p_devices=${#platform_device_indices[@]}
-  if [[ $num_p_devices -le 1 ]]; then
+  # Patrol writes its generated test files into the example app, so one device per platform runs all of its tests.
+  if $USE_PATROL && [[ $num_p_devices -gt 1 ]]; then
+    for idx in "${platform_device_indices[@]}"; do
+      > "$WORK_DIR/device_${idx}_tests.txt"
+    done
+    cp "$WORK_DIR/filtered_auto_${p}.txt" "$WORK_DIR/device_${platform_device_indices[0]}_tests.txt"
+  elif [[ $num_p_devices -le 1 ]]; then
     # Single device for this platform — it gets all tests
     for idx in "${platform_device_indices[@]}"; do
       cp "$WORK_DIR/filtered_auto_${p}.txt" "$WORK_DIR/device_${idx}_tests.txt"

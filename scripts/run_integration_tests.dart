@@ -969,29 +969,21 @@ Future<void> main(List<String> args) async {
     // Start live progress watchers
     final progressSubs = startLiveProgress(deviceList.length, logDir, config.verbose);
 
-    // Launch workers in parallel
-    final futures = <Future<WorkerResult>>[];
-    var iosCount = 0;
+    // Workers run one after another: every `patrol test` regenerates the same test bundle, manifest and native test
+    // classes in the example app, so two at the same time would build each other's tests.
+    final results = <WorkerResult>[];
     for (var i = 0; i < deviceList.length; i++) {
       if (deviceTests[i]!.isNotEmpty) {
-        var stagger = 0;
-        if (deviceList[i].platform == 'ios') {
-          stagger = iosCount;
-          iosCount++;
-        }
-        futures.add(runWorker(
+        results.add(await runWorker(
           workerId: i,
           device: deviceList[i],
           tests: deviceTests[i]!,
           logDir: logDir,
           config: config,
-          iosStagger: stagger,
+          iosStagger: 0,
         ));
       }
     }
-
-    // Wait for all workers
-    final results = await Future.wait(futures);
 
     // Stop progress watchers
     for (final sub in progressSubs) {
