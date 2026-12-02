@@ -23,7 +23,7 @@ import countly_flutter
     }
     let fileManager = FileManager.default
     let searchPaths: [FileManager.SearchPathDirectory] = [
-      .applicationSupportDirectory, .cachesDirectory, .documentDirectory,
+      .applicationSupportDirectory, .cachesDirectory, .documentDirectory
     ]
     var directories = searchPaths.compactMap { fileManager.urls(for: $0, in: .userDomainMask).first }
     directories.append(fileManager.temporaryDirectory)
