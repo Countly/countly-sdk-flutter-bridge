@@ -551,7 +551,9 @@ run_patrol_tests() {
   for test in "${tests[@]}"; do
     only+=(--only "patrol_test/$(patrol_key "$test")")
   done
-  (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test-without-building -d "$device_id" "${ports[@]}" "${only[@]}" >> "$run_log" 2>&1)
+  # Without --show-flutter-logs a prebuilt iOS run prints no app output, which leaves a failed test without its logs.
+  (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test-without-building -d "$device_id" --show-flutter-logs \
+    "${ports[@]}" "${only[@]}" >> "$run_log" 2>&1)
   patrol_results "$run_log"
 }
 
