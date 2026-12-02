@@ -230,6 +230,14 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl list devices booted
 
+      # A freshly booted simulator loads the app's frameworks and accessibility bundles from disk on the first
+      # launches, which once took a minute; a run of the empty native test pays that once, outside the timed tests.
+      - name: Warm up the iOS simulator
+        working-directory: example
+        run: |
+          patrol test-without-building -d "$SIMULATOR_UDID" --test-server-port 8180 --app-server-port 8181 \
+            --only patrol_test/device_id_test.dart || echo "The warm-up run failed; the tests run anyway."
+
       - name: Run the tests on the iOS simulator
         run: bash scripts/run_integration_tests.sh --patrol --patrol-prebuilt --light --server --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
 
