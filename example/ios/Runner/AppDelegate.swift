@@ -22,8 +22,10 @@ import countly_flutter
       UserDefaults.standard.removePersistentDomain(forName: bundleId)
     }
     let fileManager = FileManager.default
-    var directories = [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory]
-      .compactMap { fileManager.urls(for: $0, in: .userDomainMask).first }
+    let searchPaths: [FileManager.SearchPathDirectory] = [
+      .applicationSupportDirectory, .cachesDirectory, .documentDirectory,
+    ]
+    var directories = searchPaths.compactMap { fileManager.urls(for: $0, in: .userDomainMask).first }
     directories.append(fileManager.temporaryDirectory)
     for directory in directories {
       for item in (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {

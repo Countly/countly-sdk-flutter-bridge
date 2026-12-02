@@ -33,9 +33,11 @@ public class MainActivityTest {
     }
 
     /**
-     * Asks the app to run this Dart test and waits for its result.
+     * Asks the app to run this Dart test and waits for its result. runDartTest fails this test itself when the Dart
+     * test fails, so the method has no assert of its own.
      */
     @Test
+    @SuppressWarnings("PMD.JUnitTestsShouldIncludeAssert")
     public void runDartTest() {
         PatrolJUnitRunner instrumentation = (PatrolJUnitRunner) InstrumentationRegistry.getInstrumentation();
         instrumentation.runDartTest(dartTestName);
