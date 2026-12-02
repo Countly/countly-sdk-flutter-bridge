@@ -39,9 +39,10 @@
 #   --filter PATTERN    Only run tests whose path matches PATTERN (regex)
 #   --shard I/N         Run only shard I of N (1-based): every Nth automatic test, for parallel CI jobs
 #
-# Patrol:
-#   --patrol            Run each device's tests with Patrol: one build, then every test in a new app process
-#                       with its app data wiped (Android: the orchestrator, iOS: the example app at launch)
+# Patrol (every test runs through it, as patrolTest waits for Patrol's native runner and plain flutter test never
+# starts it): one build per device, then every test in a new app process with its app data wiped (Android: the
+# orchestrator, iOS: the example app at launch).
+#   --patrol            Accepted for older command lines; Patrol is always used
 #   --patrol-targets    Print the -t flags of the selected tests for patrol build, without looking for devices
 #   --patrol-prebuilt   iOS: use the app an earlier `patrol build ios --simulator` built for the same tests
 #
@@ -84,7 +85,7 @@ SHARD=""
 KILL_AFTER=0
 RETRY_INFRA=0
 CONNECT_TIMEOUT=0
-USE_PATROL=false
+USE_PATROL=true
 PATROL_TARGETS=false
 PATROL_PREBUILT=false
 DURATIONS_FILE="$SCRIPT_DIR/config/integration_test_durations.txt"
@@ -803,7 +804,7 @@ while [[ $# -gt 0 ]]; do
     --patrol-targets) PATROL_TARGETS=true; HAS_CATEGORY=true; shift ;;
     --patrol-prebuilt) PATROL_PREBUILT=true; shift ;;
     -h|--help)
-      head -60 "$0" | tail -n +2 | sed 's/^# \?//'
+      head -61 "$0" | tail -n +2 | sed 's/^# \?//'
       exit 0 ;;
     *)
       echo "Unknown option: $1 (use --help)"; exit 1 ;;
@@ -1239,7 +1240,8 @@ if [[ ${#MANUAL_TESTS_TO_RUN[@]} -gt 0 ]]; then
     local test_log="$LOG_DIR/tests/${test//\//__}.log"
     mkdir -p "$(dirname "$test_log")"
 
-    if (cd "$EXAMPLE_DIR" && flutter test "integration_test/$test" -d "$manual_device_id" --timeout "$TIMEOUT" --dart-define=TEST_SERVER_PORT=8080 2>&1 | tee "$test_log"); then
+    if (cd "$EXAMPLE_DIR" && PATROL_ANALYTICS_ENABLED=false patrol test -d "$manual_device_id" --dart-define=TEST_SERVER_PORT=8080 \
+        --test-server-port 8180 --app-server-port 8181 -t "patrol_test/$test" 2>&1 | tee "$test_log"); then
       local elapsed=$(( SECONDS - test_start ))
       echo -e "${GREEN}  ✓ PASSED${NC} (${elapsed}s)"
       cache_mark_passed "$test" "$manual_platform"

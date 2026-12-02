@@ -402,6 +402,30 @@ Future<String> _computeTestHash(String testRelPath) async {
   return computeSha256(filesToHash);
 }
 
+/// Starts `patrol test` for one test file on one device. The tests use patrolTest, which waits for Patrol's native
+/// runner, so plain `flutter test` never starts them. Patrol reads them through example/patrol_test, a link to
+/// integration_test, and its own servers take [patrolPort] and the port after it, apart from the in-app test server.
+Future<Process> startPatrolTest(String test, String deviceId, int testServerPort, int patrolPort, String exampleDir) {
+  return Process.start(
+    'patrol',
+    [
+      'test',
+      '-d',
+      deviceId,
+      '--dart-define=TEST_SERVER_PORT=$testServerPort',
+      '--test-server-port',
+      '$patrolPort',
+      '--app-server-port',
+      '${patrolPort + 1}',
+      '-t',
+      'patrol_test/$test',
+    ],
+    workingDirectory: exampleDir,
+    environment: {'PATROL_ANALYTICS_ENABLED': 'false'},
+    runInShell: Platform.isWindows,
+  );
+}
+
 Future<bool> cacheIsPassed(String testPath, String platform, bool fresh) async {
   if (fresh) return false;
   final cacheFile = File(_cacheFileForPlatform(platform));
@@ -520,7 +544,6 @@ Future<WorkerResult> runWorker({
   for (final test in tests) {
     if (test.isEmpty) continue;
 
-    final testPath = 'integration_test/$test';
     final testLogName = test.replaceAll('/', '__').replaceAll('\\', '__');
     final testLogFile = File('$logDir${Platform.pathSeparator}tests${Platform.pathSeparator}$testLogName.log');
     await testLogFile.parent.create(recursive: true);
@@ -529,19 +552,7 @@ Future<WorkerResult> runWorker({
     logSink.writeln('[W$workerId] ▶ $test');
 
     final port = 8080 + workerId;
-    final process = await Process.start(
-      'flutter',
-      [
-        'test',
-        testPath,
-        '-d',
-        device.id,
-        '--timeout',
-        config.timeout,
-        '--dart-define=TEST_SERVER_PORT=$port',
-      ],
-      workingDirectory: exampleDir,
-    );
+    final process = await startPatrolTest(test, device.id, port, 8180 + 2 * workerId, exampleDir);
 
     final testLogSink = testLogFile.openWrite();
     final stdoutLines = <String>[];
@@ -1047,19 +1058,7 @@ Future<void> main(List<String> args) async {
         final testLogFile = File('$logDir${Platform.pathSeparator}tests${Platform.pathSeparator}$testLogName.log');
         await testLogFile.parent.create(recursive: true);
 
-        final process = await Process.start(
-          'flutter',
-          [
-            'test',
-            'integration_test/$test',
-            '-d',
-            manualDevice.id,
-            '--timeout',
-            config.timeout,
-            '--dart-define=TEST_SERVER_PORT=8080',
-          ],
-          workingDirectory: exampleDir,
-        );
+        final process = await startPatrolTest(test, manualDevice.id, 8080, 8180, exampleDir);
 
         final testLogSink = testLogFile.openWrite();
 
