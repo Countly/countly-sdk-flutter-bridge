@@ -80,3 +80,16 @@
 0 user_property_save_tests/deprecated_set_property_test.dart
 0 user_property_save_tests/property_types_test.dart
 0 user_property_save_tests/simple_1_test.dart
+# Remote config tests: estimates from the waits in each test, until a CI run measures them.
+90 tf-RC-AB-flows/nf_11_test.dart
+87 tf-RC-AB-flows/nf_9_test.dart
+84 tf-RC-AB-flows/nf_1_test.dart
+84 tf-RC-AB-flows/nf_2_test.dart
+84 tf-RC-AB-flows/nf_3_test.dart
+81 tf-RC-AB-flows/nf_4_test.dart
+78 tf-RC-AB-flows/nf_10_test.dart
+78 tf-RC-AB-flows/nf_12_test.dart
+78 tf-RC-AB-flows/nf_5_test.dart
+78 tf-RC-AB-flows/nf_6_test.dart
+78 tf-RC-AB-flows/nf_7_test.dart
+78 tf-RC-AB-flows/nf_8_test.dart

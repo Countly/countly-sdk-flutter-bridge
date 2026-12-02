@@ -11,9 +11,10 @@ const MethodChannel _channelTest = MethodChannel('countly_flutter');
 
 // Base config options for tests
 final String SERVER_URL = 'https://xxx.count.ly';
-final String SERVER_URL_RC = 'https://xxx.count.ly';
+// The remote config tests talk to a real server: pass its URL and app key with --dart-define.
+final String SERVER_URL_RC = const String.fromEnvironment('SERVER_URL_RC', defaultValue: 'https://xxx.count.ly');
 final String APP_KEY = 'SHOULD_BE_YOUR_APP_KEY';
-final String APP_KEY_RC = 'SHOULD_BE_YOUR_APP_KEY';
+final String APP_KEY_RC = const String.fromEnvironment('APP_KEY_RC', defaultValue: 'SHOULD_BE_YOUR_APP_KEY');
 final int TEST_SERVER_PORT = int.tryParse(const String.fromEnvironment('TEST_SERVER_PORT')) ?? 8080;
 final String TEST_SERVER_URL = 'http://0.0.0.0:$TEST_SERVER_PORT';
 

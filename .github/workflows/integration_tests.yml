@@ -23,8 +23,9 @@ concurrency:
 # The example's integration tests run through scripts/run_integration_tests.sh --patrol, and every test runs in a new
 # app process with its app data wiped. Android builds the app once per shard and the orchestrator wipes the data; iOS
 # builds it once for all shards and the example app wipes its own data when Patrol launches it. Only the automatic
-# categories run here: the light tests, and the server tests, which start their own server inside the app. The remote
-# config tests need a real Countly server and the manual tests move the app to the background, so they stay local.
+# categories run here: the light tests, the server tests, which start their own server inside the app, and, when the
+# SERVER_URL_RC and APP_KEY_RC secrets exist (not on pull requests from forks), the remote config tests, which use that
+# real Countly server. The manual tests move the app to the background, so they stay local.
 # Shards are balanced by the test durations in scripts/config/integration_test_durations.txt. A test run that does not
 # end within its time limit is stopped, and the tests that reported no result run once more, after a restart of the
 # iOS simulator.
@@ -94,6 +95,9 @@ jobs:
 
       - name: Run the tests on an Android emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
         with:
           api-level: 34
           target: google_apis
@@ -101,7 +105,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_integration_tests.sh --patrol --light --server --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
+          script: bash scripts/run_integration_tests.sh --patrol --light --server ${SERVER_URL_RC:+--rc} --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
 
       # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests
@@ -153,7 +157,13 @@ jobs:
 
       - name: Build the tests for the iOS simulator
         working-directory: example
-        run: patrol build ios --simulator --dart-define=TEST_SERVER_PORT=8080 $(bash ../scripts/run_integration_tests.sh --light --server --patrol-targets)
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
+        run: |
+          patrol build ios --simulator --dart-define=TEST_SERVER_PORT=8080 \
+            ${SERVER_URL_RC:+--dart-define=SERVER_URL_RC=$SERVER_URL_RC} ${APP_KEY_RC:+--dart-define=APP_KEY_RC=$APP_KEY_RC} \
+            $(bash ../scripts/run_integration_tests.sh --light --server ${SERVER_URL_RC:+--rc} --patrol-targets)
 
       # An artifact drops file modes, so the apps travel as a tar to keep their executables runnable.
       - name: Pack the built tests
@@ -240,7 +250,10 @@ jobs:
             --only patrol_test/device_id_test.dart || echo "The warm-up run failed; the tests run anyway."
 
       - name: Run the tests on the iOS simulator
-        run: bash scripts/run_integration_tests.sh --patrol --patrol-prebuilt --light --server --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
+        run: bash scripts/run_integration_tests.sh --patrol --patrol-prebuilt --light --server ${SERVER_URL_RC:+--rc} --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
 
       # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests

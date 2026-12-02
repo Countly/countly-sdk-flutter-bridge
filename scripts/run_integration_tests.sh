@@ -13,7 +13,7 @@
 #   --auto              Run all unattended tests distributed across devices (default)
 #   --manual            Run only manual tests (need fg/bg switching, single device)
 #   --server            Run only local-server tests (SBS, BM, networking)
-#   --rc                Run only remote config tests
+#   --rc                Run only remote config tests (needs SERVER_URL_RC and APP_KEY_RC in the environment)
 #   --light             Run only lightweight tests
 #   --all               Run everything (manual tests run last, single device)
 #
@@ -517,6 +517,14 @@ release_patrol_lock() {
   return 0
 }
 
+# Prints the remote config server's --dart-define flags, one per line, from SERVER_URL_RC and APP_KEY_RC in the
+# environment, when they are set.
+rc_defines() {
+  [[ -n "${SERVER_URL_RC:-}" ]] && echo "--dart-define=SERVER_URL_RC=$SERVER_URL_RC"
+  [[ -n "${APP_KEY_RC:-}" ]] && echo "--dart-define=APP_KEY_RC=$APP_KEY_RC"
+  return 0
+}
+
 # Prints the test path $1 the way Patrol reports it: every character of the path other than a letter, a digit, "_"
 # or "/" becomes "_", so "sc-AP-x/3.a_test.dart" is "sc_AP_x/3_a_test.dart".
 patrol_key() {
@@ -548,18 +556,19 @@ run_patrol_tests() {
   # integration_test/ on a device, which breaks Patrol's host-side discovery of the tests.
   # Patrol's own servers get ports apart from the in-app test server, as a simulator shares the Mac's network.
   local ports=(--test-server-port "$((8180 + 2 * worker_id))" --app-server-port "$((8181 + 2 * worker_id))")
-  local define="--dart-define=TEST_SERVER_PORT=$((8080 + worker_id))"
+  local defines=("--dart-define=TEST_SERVER_PORT=$((8080 + worker_id))") flag
+  while IFS= read -r flag; do defines+=("$flag"); done < <(rc_defines)
   export PATROL_ANALYTICS_ENABLED=false
   : > "$run_log"
   local limit=0
   [[ $KILL_AFTER -gt 0 ]] && limit=$(( KILL_AFTER + ${#tests[@]} * 300 ))
   if [[ "$platform" != "ios" ]]; then
-    (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test -d "$device_id" "$define" "${ports[@]}" "${targets[@]}" >> "$run_log" 2>&1)
+    (cd "$EXAMPLE_DIR" && run_with_limit "$limit" patrol test -d "$device_id" "${defines[@]}" "${ports[@]}" "${targets[@]}" >> "$run_log" 2>&1)
     patrol_results "$run_log"
     return 0
   fi
   if ! $PATROL_PREBUILT; then
-    (cd "$EXAMPLE_DIR" && patrol build ios --simulator "$define" "${targets[@]}" >> "$run_log" 2>&1) || return 0
+    (cd "$EXAMPLE_DIR" && patrol build ios --simulator "${defines[@]}" "${targets[@]}" >> "$run_log" 2>&1) || return 0
   fi
   # Patrol matches --only against each file's group, which it names after the path in the form patrol_key gives.
   local only=()
@@ -1262,7 +1271,9 @@ if [[ ${#MANUAL_TESTS_TO_RUN[@]} -gt 0 ]]; then
     local test_log="$LOG_DIR/tests/${test//\//__}.log"
     mkdir -p "$(dirname "$test_log")"
 
-    if (cd "$EXAMPLE_DIR" && PATROL_ANALYTICS_ENABLED=false patrol test -d "$manual_device_id" --dart-define=TEST_SERVER_PORT=8080 \
+    local manual_defines=(--dart-define=TEST_SERVER_PORT=8080) flag
+    while IFS= read -r flag; do manual_defines+=("$flag"); done < <(rc_defines)
+    if (cd "$EXAMPLE_DIR" && PATROL_ANALYTICS_ENABLED=false patrol test -d "$manual_device_id" "${manual_defines[@]}" \
         --test-server-port 8180 --app-server-port 8181 -t "patrol_test/$test" 2>&1 | tee "$test_log"); then
       local elapsed=$(( SECONDS - test_start ))
       echo -e "${GREEN}  ✓ PASSED${NC} (${elapsed}s)"

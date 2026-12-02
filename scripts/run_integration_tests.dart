@@ -413,6 +413,8 @@ Future<Process> startPatrolTest(String test, String deviceId, int testServerPort
       '-d',
       deviceId,
       '--dart-define=TEST_SERVER_PORT=$testServerPort',
+      for (final name in ['SERVER_URL_RC', 'APP_KEY_RC'])
+        if ((Platform.environment[name] ?? '').isNotEmpty) '--dart-define=$name=${Platform.environment[name]}',
       '--test-server-port',
       '$patrolPort',
       '--app-server-port',
