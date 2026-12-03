@@ -18,6 +18,17 @@ extern NSString *const kCountlyFlutterSDKVersion;
 - (void)setUp {
     [super setUp];
     self.plugin = [[CountlyFlutterPlugin alloc] init];
+    [self clearStoredState];
+}
+
+/**
+ * Removes what an earlier run left on the phone: the iOS SDK's own farm tests sign as the same runner, so they
+ * share these user defaults and this request queue file, and the SDK keeps a stored device ID over the one
+ * the config gives. A halt clears the request queue only for a started SDK, so the SDK starts first.
+ */
+- (void)clearStoredState {
+    [self call:@"init" arguments:@[ @{@"serverURL" : @"https://countly.invalid", @"appKey" : @"flutter_farm_cleanup"} ]];
+    [self call:@"halt" arguments:@[]];
 }
 
 /**
