@@ -134,13 +134,13 @@ void main() {
     // give consent
     await Countly.giveConsent([CountlyConsent.remoteConfig]);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with merge
     Countly.changeDeviceId("merge_id", true);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with out~ merge

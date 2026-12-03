@@ -486,6 +486,26 @@ void rcCallback(rResult, error, fullValueUpdate, downloadedValues) {
   }
 }
 
+/// Polls [condition] every [interval] until it holds or [timeout] passes.
+/// Returns whether it held; the caller's own expectations report a failure.
+Future<bool> waitUntil(Future<bool> Function() condition, {Duration timeout = const Duration(seconds: 30), Duration interval = const Duration(milliseconds: 500)}) async {
+  final Stopwatch stopwatch = Stopwatch()..start();
+  while (!await condition()) {
+    if (stopwatch.elapsed >= timeout) {
+      return false;
+    }
+    await Future.delayed(interval);
+  }
+  return true;
+}
+
+/// Counts one more expected successful remote config download and waits until
+/// [rcCallback] has reported it, so a slow server response does not fail the next check.
+Future<void> expectRCDownload() async {
+  rcCounterInternal++;
+  await waitUntil(() async => rcCounter >= rcCounterInternal);
+}
+
 Future<void> getAndValidateAllRecordedRCValues({bool isEmpty = false, bool? isCurrentUsersData = true}) async {
   var storedRCVals = await Countly.instance.remoteConfig.getAllValues();
   expect(storedRCVals, isA<Map<String, RCData>>());
@@ -542,7 +562,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
   await Countly.giveAllConsent();
   await Future.delayed(Duration(seconds: 3));
   if (isAT) {
-    rcCounterInternal++;
+    await expectRCDownload();
   }
   await getAndValidateAllRecordedRCValues(isEmpty: !isAT);
 
@@ -554,7 +574,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
   // update for all rc values
   await Countly.instance.remoteConfig.downloadAllKeys();
   await Future.delayed(Duration(seconds: 3));
-  rcCounterInternal++;
+  await expectRCDownload();
   await getAndValidateAllRecordedRCValues();
 
   await Countly.removeConsent([CountlyConsent.apm, CountlyConsent.crashes, CountlyConsent.events, CountlyConsent.location, CountlyConsent.sessions, CountlyConsent.views]);
@@ -568,7 +588,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
     await Countly.giveAllConsent();
     await Future.delayed(Duration(seconds: 3));
     if (isAT) {
-      rcCounterInternal++;
+      await expectRCDownload();
     }
     await getAndValidateAllRecordedRCValues();
   }

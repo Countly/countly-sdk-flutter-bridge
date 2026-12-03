@@ -17,7 +17,7 @@ void main() {
 
     // check rc values
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // ========= Consent Tests =========
@@ -33,7 +33,7 @@ void main() {
     // update for 1 key
     await Countly.instance.remoteConfig.downloadSpecificKeys(['rc_1']);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     var storedRCVals = await Countly.instance.remoteConfig.getAllValues();
     expect(storedRCVals.isNotEmpty, true);
     expect(storedRCVals.length, 1);
@@ -47,7 +47,7 @@ void main() {
     // update for all but 1 key
     await Countly.instance.remoteConfig.downloadOmittingKeys(['rc_1']);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     storedRCVals = await Countly.instance.remoteConfig.getAllValues();
     expect(storedRCVals.isNotEmpty, true);
     expect(storedRCVals.length, 4);
@@ -60,7 +60,7 @@ void main() {
     // update for all rc values
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // ========= Enroll/Exit Tests =========
@@ -93,7 +93,7 @@ void main() {
 
     await Countly.instance.remoteConfig.testingEnrollIntoVariant('key', 'Variant A', ((rResult, error) => {expect(rResult, RequestResult.success)}));
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++; // TODO: this fine?
+    await expectRCDownload(); // TODO: this fine?
     await getAndValidateAllRecordedRCValues();
 
     await Countly.instance.remoteConfig.testingExitABExperiment('test_periment');
@@ -132,7 +132,7 @@ void main() {
     // change device id with merge
     Countly.changeDeviceId("merge_id", true);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // enter temp id mode
@@ -142,7 +142,7 @@ void main() {
     // change device id with out~ merge
     Countly.changeDeviceId("non_merge_id", false);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // give consent
@@ -153,13 +153,13 @@ void main() {
     // change device id with merge
     Countly.changeDeviceId("merge_id", true);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with out~ merge
     Countly.changeDeviceId("non_merge_id", false);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // give consent
@@ -219,7 +219,7 @@ void main() {
     Countly.instance.remoteConfig.removeDownloadCallback((rResult, error, fullValueUpdate, downloadedValues) {});
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
     // our initial callback is still there
 
@@ -228,7 +228,7 @@ void main() {
     Countly.instance.remoteConfig.registerDownloadCallback((rResult, error, fullValueUpdate, downloadedValues) {});
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
     // our initial callback is still there, and the only one effecting the counter
 
