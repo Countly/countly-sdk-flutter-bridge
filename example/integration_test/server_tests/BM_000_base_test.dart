@@ -24,10 +24,13 @@ void main() {
 
     // start the server only now, so the requests stay in the queue for the checks above
     await createServer(requestArray);
-    Countly.instance.attemptToSendStoredRequests();
+    // a send that failed before the server existed can hold the iOS queue until its 30s request timeout
+    await waitUntil(() async {
+      await Countly.instance.attemptToSendStoredRequests();
+      return (await getRequestQueue()).isEmpty && (await getEventQueue()).isEmpty;
+    }, timeout: const Duration(seconds: 45), interval: const Duration(seconds: 2));
 
     // check queues are empty
-    await Future.delayed(const Duration(seconds: 10));
     requestList = await getRequestQueue();
     eventList = await getEventQueue();
     printQueues(requestList, eventList);
