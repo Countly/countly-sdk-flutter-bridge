@@ -39,7 +39,7 @@ void main() {
     config.sdkInternalLimits.setMaxKeyLength(3).setMaxValueSize(5).setMaxSegmentationValues(2);
 
     await Countly.initWithConfig(config);
-    await Future.delayed(const Duration(seconds: 2));
+    await waitUntil(() async => (await getServerConfig())['c']?['lkl'] == 8);
 
     await Countly.instance.events.recordEvent('ThisWillCLIPPED_BY_FS', {'no1': 'valueCLIPPED_BY_DP', 'no2': 'valueCLIPPED_BY_DP', 'no3': 'valueCLIPPED_BY_DP', 'no4': 'valueCLIPPED_BY_DP', 'no5': 'valueCLIPPED_BY_DP'});
     List<String> rq = await getRequestQueue();
