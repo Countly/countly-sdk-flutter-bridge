@@ -61,7 +61,8 @@ void main() {
     // however this adds up to 6 request
     // because our RQ limit is 5 the first consent request where all false is dropped
 
-    await Future.delayed(const Duration(seconds: 25));
+    // Updates land ~5s, ~15s and ~25s after consent; 20s keeps the third one out of the window.
+    await Future.delayed(const Duration(seconds: 20));
     rq = await getRequestQueueParsed();
     expect(rq.length, 5); // 5 request at max could be
     expect(requestArray.length, 0); // none request sent after sc request
