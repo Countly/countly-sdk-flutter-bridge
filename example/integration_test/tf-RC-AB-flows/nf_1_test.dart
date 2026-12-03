@@ -181,10 +181,7 @@ void main() {
     expect(variants.isEmpty, true);
 
     // download variant information
-    await Countly.instance.remoteConfig.testingDownloadVariantInformation((rResult, error) {
-      expect(rResult, RequestResult.success);
-    });
-    await Future.delayed(Duration(seconds: 3));
+    await expectABDownload((done) => Countly.instance.remoteConfig.testingDownloadVariantInformation(done));
 
     // get all variants, now they are here => magic
     variants = await Countly.instance.remoteConfig.testingGetAllVariants();
@@ -199,10 +196,7 @@ void main() {
     expect(experiments.isEmpty, true);
 
     // download experiment information
-    await Countly.instance.remoteConfig.testingDownloadExperimentInformation(((rResult, error) {
-      expect(rResult, RequestResult.success);
-    }));
-    await Future.delayed(Duration(seconds: 3));
+    await expectABDownload((done) => Countly.instance.remoteConfig.testingDownloadExperimentInformation(done));
 
     // get all experiments, now they are here => magic
     experiments = await Countly.instance.remoteConfig.testingGetAllExperimentInfo();

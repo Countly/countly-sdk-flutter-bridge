@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -504,6 +505,18 @@ Future<bool> waitUntil(Future<bool> Function() condition, {Duration timeout = co
 Future<void> expectRCDownload() async {
   rcCounterInternal++;
   await waitUntil(() async => rcCounter >= rcCounterInternal);
+}
+
+/// Starts an A/B testing download with [start], waits until its callback reports
+/// (at most 30s) and expects the report to be a success.
+Future<void> expectABDownload(Future<void> Function(RCVariantCallback done) start) async {
+  final Completer<RequestResult> result = Completer<RequestResult>();
+  await start((rResult, error) {
+    if (!result.isCompleted) {
+      result.complete(rResult);
+    }
+  });
+  expect(await result.future.timeout(const Duration(seconds: 30), onTimeout: () => RequestResult.error), RequestResult.success);
 }
 
 Future<void> getAndValidateAllRecordedRCValues({bool isEmpty = false, bool? isCurrentUsersData = true}) async {
