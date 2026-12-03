@@ -1,15 +1,14 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Tests for the requestTimeoutDuration configuration option default value.
 /// Verifies that the SDK initializes correctly with the default option
 /// and that requests are attempted.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('requestTimeoutDuration_default_test', (WidgetTester tester) async {
+  patrolTest('requestTimeoutDuration_default_test', (PatrolIntegrationTester $) async {
     // Create a server that delays response by 3 seconds
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServer(requestArray, delay: 3);

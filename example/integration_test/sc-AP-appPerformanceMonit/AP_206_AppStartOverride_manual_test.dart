@@ -1,13 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Goal of this test is to check if we can override the app start timestamp in manual mode
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Check manual tracking overload', (WidgetTester tester) async {
+  patrolTest('Check manual tracking overload', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     // get the ts of 1 hour ago in ms
     int ts = DateTime.now().subtract(Duration(hours: 1)).millisecondsSinceEpoch;

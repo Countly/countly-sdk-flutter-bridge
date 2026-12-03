@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -11,9 +12,10 @@ const MethodChannel _channelTest = MethodChannel('countly_flutter');
 
 // Base config options for tests
 final String SERVER_URL = 'https://xxx.count.ly';
-final String SERVER_URL_RC = 'https://xxx.count.ly';
+// The remote config tests talk to a real server: pass its URL and app key with --dart-define.
+final String SERVER_URL_RC = const String.fromEnvironment('SERVER_URL_RC', defaultValue: 'https://xxx.count.ly');
 final String APP_KEY = 'SHOULD_BE_YOUR_APP_KEY';
-final String APP_KEY_RC = 'SHOULD_BE_YOUR_APP_KEY';
+final String APP_KEY_RC = const String.fromEnvironment('APP_KEY_RC', defaultValue: 'SHOULD_BE_YOUR_APP_KEY');
 final int TEST_SERVER_PORT = int.tryParse(const String.fromEnvironment('TEST_SERVER_PORT')) ?? 8080;
 final String TEST_SERVER_URL = 'http://0.0.0.0:$TEST_SERVER_PORT';
 
@@ -485,6 +487,38 @@ void rcCallback(rResult, error, fullValueUpdate, downloadedValues) {
   }
 }
 
+/// Polls [condition] every [interval] until it holds or [timeout] passes.
+/// Returns whether it held; the caller's own expectations report a failure.
+Future<bool> waitUntil(Future<bool> Function() condition, {Duration timeout = const Duration(seconds: 30), Duration interval = const Duration(milliseconds: 500)}) async {
+  final Stopwatch stopwatch = Stopwatch()..start();
+  while (!await condition()) {
+    if (stopwatch.elapsed >= timeout) {
+      return false;
+    }
+    await Future.delayed(interval);
+  }
+  return true;
+}
+
+/// Counts one more expected successful remote config download and waits until
+/// [rcCallback] has reported it, so a slow server response does not fail the next check.
+Future<void> expectRCDownload() async {
+  rcCounterInternal++;
+  await waitUntil(() async => rcCounter >= rcCounterInternal);
+}
+
+/// Starts an A/B testing download with [start], waits until its callback reports
+/// (at most 30s) and expects the report to be a success.
+Future<void> expectABDownload(Future<void> Function(RCVariantCallback done) start) async {
+  final Completer<RequestResult> result = Completer<RequestResult>();
+  await start((rResult, error) {
+    if (!result.isCompleted) {
+      result.complete(rResult);
+    }
+  });
+  expect(await result.future.timeout(const Duration(seconds: 30), onTimeout: () => RequestResult.error), RequestResult.success);
+}
+
 Future<void> getAndValidateAllRecordedRCValues({bool isEmpty = false, bool? isCurrentUsersData = true}) async {
   var storedRCVals = await Countly.instance.remoteConfig.getAllValues();
   expect(storedRCVals, isA<Map<String, RCData>>());
@@ -541,7 +575,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
   await Countly.giveAllConsent();
   await Future.delayed(Duration(seconds: 3));
   if (isAT) {
-    rcCounterInternal++;
+    await expectRCDownload();
   }
   await getAndValidateAllRecordedRCValues(isEmpty: !isAT);
 
@@ -553,7 +587,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
   // update for all rc values
   await Countly.instance.remoteConfig.downloadAllKeys();
   await Future.delayed(Duration(seconds: 3));
-  rcCounterInternal++;
+  await expectRCDownload();
   await getAndValidateAllRecordedRCValues();
 
   await Countly.removeConsent([CountlyConsent.apm, CountlyConsent.crashes, CountlyConsent.events, CountlyConsent.location, CountlyConsent.sessions, CountlyConsent.views]);
@@ -567,7 +601,7 @@ Future<void> testConsentForRC({bool isAT = false, bool isCG = true, bool isCNR =
     await Countly.giveAllConsent();
     await Future.delayed(Duration(seconds: 3));
     if (isAT) {
-      rcCounterInternal++;
+      await expectRCDownload();
     }
     await getAndValidateAllRecordedRCValues();
   }

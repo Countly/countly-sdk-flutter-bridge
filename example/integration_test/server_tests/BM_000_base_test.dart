@@ -1,12 +1,11 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('BM_000_base', (WidgetTester tester) async {
+  patrolTest('BM_000_base', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(TEST_SERVER_URL, APP_KEY).enableManualSessionHandling().setLoggingEnabled(true);
@@ -25,10 +24,13 @@ void main() {
 
     // start the server only now, so the requests stay in the queue for the checks above
     await createServer(requestArray);
-    Countly.instance.attemptToSendStoredRequests();
+    // a send that failed before the server existed can hold the iOS queue until its 30s request timeout
+    await waitUntil(() async {
+      await Countly.instance.attemptToSendStoredRequests();
+      return (await getRequestQueue()).isEmpty && (await getEventQueue()).isEmpty;
+    }, timeout: const Duration(seconds: 45), interval: const Duration(seconds: 2));
 
     // check queues are empty
-    await Future.delayed(const Duration(seconds: 10));
     requestList = await getRequestQueue();
     eventList = await getEventQueue();
     printQueues(requestList, eventList);

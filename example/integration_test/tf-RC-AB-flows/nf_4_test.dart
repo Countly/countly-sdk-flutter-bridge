@@ -1,11 +1,10 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('rc_ab tests with CR_CG_AT_C', (WidgetTester tester) async {
+  patrolTest('rc_ab tests with CR_CG_AT_C', (PatrolIntegrationTester $) async {
     rcCounter = 0;
     rcCounterInternal = 0;
     // Initialize the SDK
@@ -20,7 +19,7 @@ void main() {
 
     // check rc values
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // ========= Consent Tests =========
@@ -36,7 +35,7 @@ void main() {
     // update for 1 key
     await Countly.instance.remoteConfig.downloadSpecificKeys(['rc_1']);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     var storedRCVals = await Countly.instance.remoteConfig.getAllValues();
     expect(storedRCVals.isNotEmpty, true);
     expect(storedRCVals.length, 1);
@@ -50,7 +49,7 @@ void main() {
     // update for all but 1 key
     await Countly.instance.remoteConfig.downloadOmittingKeys(['rc_1']);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     storedRCVals = await Countly.instance.remoteConfig.getAllValues();
     expect(storedRCVals.isNotEmpty, true);
     expect(storedRCVals.length, 4);
@@ -63,7 +62,7 @@ void main() {
     // update for all rc values
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // ========= Enroll/Exit Tests =========
@@ -96,7 +95,7 @@ void main() {
 
     await Countly.instance.remoteConfig.testingEnrollIntoVariant('key', 'Variant A', ((rResult, error) => {expect(rResult, RequestResult.success)}));
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     await Countly.instance.remoteConfig.testingExitABExperiment('test_periment');
@@ -147,13 +146,13 @@ void main() {
     // give consent
     await Countly.giveConsent([CountlyConsent.remoteConfig]);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with merge
     Countly.changeDeviceId("merge_id", true);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with out~ merge
@@ -164,7 +163,7 @@ void main() {
     // give consent
     await Countly.giveConsent([CountlyConsent.remoteConfig]);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // ========= Variant and Experiment Tests =========
@@ -175,10 +174,7 @@ void main() {
     expect(variants.isEmpty, true);
 
     // download variant information
-    await Countly.instance.remoteConfig.testingDownloadVariantInformation((rResult, error) {
-      expect(rResult, RequestResult.success);
-    });
-    await Future.delayed(Duration(seconds: 3));
+    await expectABDownload((done) => Countly.instance.remoteConfig.testingDownloadVariantInformation(done));
 
     // get all variants, now they are here => magic
     variants = await Countly.instance.remoteConfig.testingGetAllVariants();
@@ -193,10 +189,7 @@ void main() {
     expect(experiments.isEmpty, true);
 
     // download experiment information
-    await Countly.instance.remoteConfig.testingDownloadExperimentInformation(((rResult, error) {
-      expect(rResult, RequestResult.success);
-    }));
-    await Future.delayed(Duration(seconds: 3));
+    await expectABDownload((done) => Countly.instance.remoteConfig.testingDownloadExperimentInformation(done));
 
     // get all experiments, now they are here => magic
     experiments = await Countly.instance.remoteConfig.testingGetAllExperimentInfo();
@@ -219,7 +212,7 @@ void main() {
     Countly.instance.remoteConfig.removeDownloadCallback((rResult, error, fullValueUpdate, downloadedValues) {});
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
     // our initial callback is still there
 
@@ -228,7 +221,7 @@ void main() {
     Countly.instance.remoteConfig.registerDownloadCallback((rResult, error, fullValueUpdate, downloadedValues) {});
     await Countly.instance.remoteConfig.downloadAllKeys();
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
     // our initial callback is still there, and the only one effecting the counter
 

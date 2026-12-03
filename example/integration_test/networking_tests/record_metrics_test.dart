@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import '../views_tests/view_utils.dart';
@@ -13,8 +13,7 @@ import '../views_tests/view_utils.dart';
 /// Verifies that metrics are correctly sent in the network request.
 /// Covers scenarios with normal key-value pairs and edge cases like empty keys/values.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('recordMetrics_test', (WidgetTester tester) async {
+  patrolTest('recordMetrics_test', (PatrolIntegrationTester $) async {
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     await Countly.initWithConfig(config);
     await Future.delayed(const Duration(seconds: 2));

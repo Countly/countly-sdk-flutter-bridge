@@ -2,15 +2,14 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// Every push notification reaches onNotification exactly once, as a JSON object, including a
 /// second one that arrives before Dart asks for the next notification.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Push notifications in a burst reach onNotification once each, as JSON objects', (WidgetTester tester) async {
+  patrolTest('Push notifications in a burst reach onNotification once each, as JSON objects', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
 
     final List<String> received = [];

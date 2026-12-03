@@ -1,11 +1,10 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('rc_ab tests with CR_CNG_AT', (WidgetTester tester) async {
+  patrolTest('rc_ab tests with CR_CNG_AT', (PatrolIntegrationTester $) async {
     rcCounter = 0;
     rcCounterInternal = 0;
     // Initialize the SDK
@@ -135,13 +134,13 @@ void main() {
     // give consent
     await Countly.giveConsent([CountlyConsent.remoteConfig]);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with merge
     Countly.changeDeviceId("merge_id", true);
     await Future.delayed(Duration(seconds: 3));
-    rcCounterInternal++;
+    await expectRCDownload();
     await getAndValidateAllRecordedRCValues();
 
     // change device id with out~ merge

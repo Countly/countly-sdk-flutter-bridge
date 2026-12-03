@@ -1,14 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// The deprecated "setOptionalParametersForInitialization" sends the city and country it is given,
 /// and no coordinates when none are given.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('setOptionalParametersForInitialization without coordinates sends no location', (WidgetTester tester) async {
+  patrolTest('setOptionalParametersForInitialization without coordinates sends no location', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
     // Values are unique per run because the request queue survives between runs on a device.
     final String city = 'City_${DateTime.now().millisecondsSinceEpoch}';

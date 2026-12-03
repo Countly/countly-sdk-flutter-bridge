@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
@@ -45,8 +45,7 @@ int _indexWith(List<Map<String, List<String>>> requests, String name) => request
 /// begins one with the new key, which the later events carry too. The native SDKs check the values: an
 /// empty one is ignored.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Requests follow the changed server URL and app key, and flushed ones are never sent', (WidgetTester tester) async {
+  patrolTest('Requests follow the changed server URL and app key, and flushed ones are never sent', (PatrolIntegrationTester $) async {
     final List<Map<String, List<String>>> requestsA = [];
     final List<Map<String, List<String>>> requestsB = [];
     final List<String> pathsB = [];

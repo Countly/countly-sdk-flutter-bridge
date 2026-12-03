@@ -1,12 +1,11 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('BM_200_timeoutDelay', (WidgetTester tester) async {
+  patrolTest('BM_200_timeoutDelay', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServer(requestArray, delay: 31);
     CountlyConfig config = CountlyConfig(TEST_SERVER_URL, APP_KEY).enableManualSessionHandling().setLoggingEnabled(true);

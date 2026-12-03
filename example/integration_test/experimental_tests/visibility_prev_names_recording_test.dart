@@ -4,15 +4,14 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 var pen = "";
 var cvn = "";
 var cvn_end = "";
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK with some visibility and previous names recording', (WidgetTester tester) async {
+  patrolTest('Init SDK with some visibility and previous names recording', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.experimental.enableVisibilityTracking().enablePreviousNameRecording();

@@ -3,12 +3,11 @@ import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('test_eventSaveScenario_sessionCallsTriggersSave_A', (WidgetTester tester) async {
+  patrolTest('test_eventSaveScenario_sessionCallsTriggersSave_A', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).setUserProperties({'beforeBeginSession': true}).setUpdateSessionTimerDelay(3);
     await Countly.initWithConfig(config); // generates 0.begin_session

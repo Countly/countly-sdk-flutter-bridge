@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import 'utils.dart';
 
 /// Check if we can get stored queues from native side
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK and get stored queues from native side', (WidgetTester tester) async {
+  patrolTest('Init SDK and get stored queues from native side', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     await Countly.initWithConfig(config);

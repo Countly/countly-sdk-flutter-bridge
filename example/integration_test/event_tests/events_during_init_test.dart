@@ -1,6 +1,6 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
@@ -8,8 +8,7 @@ import '../utils.dart';
 /// init finishes, and the calls made after the init keep working. The iOS plugin starts the native
 /// SDK in a block it queues on the main queue, so this covers the ordering of those blocks too.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Events recorded while init runs are kept, and later calls go through', (WidgetTester tester) async {
+  patrolTest('Events recorded while init runs are kept, and later calls go through', (PatrolIntegrationTester $) async {
     // Names are unique per run because the queues survive between runs on a device.
     final String run = DateTime.now().millisecondsSinceEpoch.toString();
 

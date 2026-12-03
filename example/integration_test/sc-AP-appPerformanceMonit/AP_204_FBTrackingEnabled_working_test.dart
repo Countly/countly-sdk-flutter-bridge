@@ -1,7 +1,7 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 import 'dart:io';
 
@@ -11,9 +11,9 @@ import 'dart:io';
 /// Currently this test is not automated and F/B actions should be done manually
 /// TODO: automate this for iOS
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Check F/B tracking', (WidgetTester tester) async {
+  patrolTest('Check F/B tracking', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.apm.enableForegroundBackgroundTracking();
     await Countly.initWithConfig(config);

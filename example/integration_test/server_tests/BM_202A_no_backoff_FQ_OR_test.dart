@@ -1,13 +1,12 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import 'dart:io';
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('BM_202A_normalDelay', (WidgetTester tester) async {
+  patrolTest('BM_202A_normalDelay', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
 
     // Initialize the SDK

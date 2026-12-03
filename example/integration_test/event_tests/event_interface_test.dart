@@ -1,15 +1,13 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 import 'event_utils.dart';
 import 'dart:convert';
 
 void main() {
   const int MAX_INT = -1 >>> 1;
-
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK record some events and check what is in the queues with new interface', (WidgetTester tester) async {
+  patrolTest('Init SDK record some events and check what is in the queues with new interface', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     await Countly.initWithConfig(config);

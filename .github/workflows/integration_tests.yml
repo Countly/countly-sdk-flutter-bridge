@@ -12,18 +12,23 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Patrol CLI sends usage analytics unless told not to.
+env:
+  PATROL_ANALYTICS_ENABLED: "false"
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The example's integration tests run through scripts/run_integration_tests.sh, which builds and starts the
-# example app once per test file. Only the automatic categories run here: the light tests, and the server
-# tests, which start their own server inside the app. The remote config tests need a real Countly server and
-# the manual tests move the app to the background, so they stay local. Each platform's tests are split into
-# shards that run in parallel. A test whose app does not connect to the test runner within 2 minutes after its
-# build, or that does not end within 10 minutes, is stopped. A stopped test, or one whose app did not start, runs
-# up to twice more after a restart of its iOS simulator: on CI, a simulator app sometimes runs and prints its VM
-# service address, but the Flutter tool never connects to it.
+# The example's integration tests run through scripts/run_integration_tests.sh --patrol, and every test runs in a new
+# app process with its app data wiped. Android builds the app once per shard and the orchestrator wipes the data; iOS
+# builds it once for all shards and the example app wipes its own data when Patrol launches it. Only the automatic
+# categories run here: the light tests, the server tests, which start their own server inside the app, and, when the
+# SERVER_URL_RC and APP_KEY_RC secrets exist (not on pull requests from forks), the remote config tests, which use that
+# real Countly server. The manual tests move the app to the background, so they stay local.
+# Shards are balanced by the test durations in scripts/config/integration_test_durations.txt. A test run that does not
+# end within its time limit is stopped, and the tests that reported no result run once more, after a restart of the
+# iOS simulator.
 jobs:
   android:
     name: Integration tests (Android, ${{ matrix.shard }}/4)
@@ -43,6 +48,7 @@ jobs:
         with:
           java-version: "17"
           distribution: temurin
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -61,28 +67,54 @@ jobs:
         working-directory: example
         run: flutter pub get
 
-      - name: Run the tests on an Android emulator
+      # The CLI version must match the patrol version pinned in example/pubspec.yaml; patrol checks the pair.
+      - name: Install the Patrol CLI
+        run: dart pub global activate patrol_cli 4.10.0
+
+      # A booted emulator snapshot, so later jobs start the emulator in seconds instead of a cold boot.
+      - name: Restore the emulator snapshot
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64
+
+      - name: Create the emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          disable-animations: true
+          force-avd-creation: false
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/run_integration_tests.sh --light --server --fresh --kill-after 600 --connect-timeout 120 --retry-infra 2 --shard ${{ matrix.shard }}/4
+          script: echo "Created the emulator snapshot."
 
-      # Flutter ends a passing test's output with "All tests passed!" on Android and "1 test passed." on iOS;
-      # any other log is a failed or stopped test.
+      - name: Run the tests on an Android emulator
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/run_integration_tests.sh --patrol --light --server ${SERVER_URL_RC:+--rc} --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
+
+      # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests
         if: failure()
         run: |
-          for log in $(grep -L -E "All tests passed!|[0-9]+ tests? passed\." test_results/*/tests/*.log 2>/dev/null); do
+          for log in test_results/*/tests/patrol_*.log; do
+            [ -f "$log" ] || continue
             echo "::group::$log"
-            tail -n 120 "$log"
-            if [ -f "${log%.log}.device.txt" ]; then
-              echo "-- simulator diagnostics"
-              tail -n 120 "${log%.log}.device.txt"
-            fi
+            perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" | grep -v -E "^(RQ|EQ): |^\[(CountlyFlutter|Test Server)\]" | tail -n 300
             echo "::endgroup::"
           done
 
@@ -94,17 +126,13 @@ jobs:
           path: test_results/
           if-no-files-found: ignore
 
-  ios:
-    name: Integration tests (iOS, ${{ matrix.shard }}/4)
+  # One build of every automatic test serves all iOS shards, which only install and run it.
+  ios-build:
+    name: Integration tests (iOS, build)
     # The latest Flutter launches simulator apps more reliably with the current Xcode (26 on this image) than with
     # macos-15's default Xcode 16.4, where test apps often never connected after their build.
     runs-on: macos-26
-    # A test whose app does not connect costs about 6 minutes with its retry, so the limit leaves room for several.
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 45
     steps:
       - name: Checkout SDK code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,8 +151,55 @@ jobs:
         working-directory: example
         run: flutter pub get
 
+      # The CLI version must match the patrol version pinned in example/pubspec.yaml; patrol checks the pair.
+      - name: Install the Patrol CLI
+        run: dart pub global activate patrol_cli 4.10.0
+
+      - name: Build the tests for the iOS simulator
+        working-directory: example
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
+        run: |
+          patrol build ios --simulator --dart-define=TEST_SERVER_PORT=8080 \
+            ${SERVER_URL_RC:+--dart-define=SERVER_URL_RC=$SERVER_URL_RC} ${APP_KEY_RC:+--dart-define=APP_KEY_RC=$APP_KEY_RC} \
+            $(bash ../scripts/run_integration_tests.sh --light --server ${SERVER_URL_RC:+--rc} --patrol-targets)
+
+      # An artifact drops file modes, so the apps travel as a tar to keep their executables runnable.
+      - name: Pack the built tests
+        working-directory: example
+        run: tar -cf ios-tests.tar build/ios_integ/Build/Products build/patrol/patrol_test_manifest.json
+
+      - name: Upload the built tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-tests
+          path: example/ios-tests.tar
+          retention-days: 1
+
+  ios:
+    name: Integration tests (iOS, ${{ matrix.shard }}/4)
+    needs: ios-build
+    runs-on: macos-26
+    # A test whose app does not connect costs about 6 minutes with its retry, so the limit leaves room for several.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout SDK code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+
       # The newest iPhone of the newest iOS runtime that the active Xcode's simulator SDK supports: the image
       # also has newer runtimes, for its newer Xcode versions.
+      # The simulator boots while the job downloads the app.
       - name: Boot an iOS simulator
         run: |
           set -euo pipefail
@@ -141,24 +216,53 @@ jobs:
           print(phones[-1]["udid"])
           ' "$sdk")"
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Resolve the example dependencies
+        working-directory: example
+        run: flutter pub get
+
+      # The CLI version must match the patrol version pinned in example/pubspec.yaml; patrol checks the pair.
+      - name: Install the Patrol CLI
+        run: dart pub global activate patrol_cli 4.10.0
+
+      - name: Download the built tests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-tests
+          path: example
+
+      - name: Unpack the built tests
+        working-directory: example
+        run: tar -xf ios-tests.tar
+
+      - name: Wait for the iOS simulator
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl list devices booted
 
-      - name: Run the tests on the iOS simulator
-        run: bash scripts/run_integration_tests.sh --light --server --fresh --kill-after 600 --connect-timeout 120 --retry-infra 2 --shard ${{ matrix.shard }}/4
+      # A freshly booted simulator loads the app's frameworks and accessibility bundles from disk on the first
+      # launches, which once took a minute; a run of the empty native test pays that once, outside the timed tests.
+      - name: Warm up the iOS simulator
+        working-directory: example
+        run: |
+          patrol test-without-building -d "$SIMULATOR_UDID" --test-server-port 8180 --app-server-port 8181 \
+            --only patrol_test/device_id_test.dart || echo "The warm-up run failed; the tests run anyway."
 
-      # Flutter ends a passing test's output with "All tests passed!" on Android and "1 test passed." on iOS;
-      # any other log is a failed or stopped test.
+      - name: Run the tests on the iOS simulator
+        env:
+          SERVER_URL_RC: ${{ secrets.SERVER_URL_RC }}
+          APP_KEY_RC: ${{ secrets.APP_KEY_RC }}
+        run: bash scripts/run_integration_tests.sh --patrol --patrol-prebuilt --light --server ${SERVER_URL_RC:+--rc} --fresh --kill-after 600 --retry-infra 1 --shard ${{ matrix.shard }}/4
+
+      # Each Patrol run log ends with its test summary; a failed test's exception is above its result line.
       - name: Show the logs of the failed tests
         if: failure()
         run: |
-          for log in $(grep -L -E "All tests passed!|[0-9]+ tests? passed\." test_results/*/tests/*.log 2>/dev/null); do
+          for log in test_results/*/tests/patrol_*.log; do
+            [ -f "$log" ] || continue
             echo "::group::$log"
-            tail -n 120 "$log"
-            if [ -f "${log%.log}.device.txt" ]; then
-              echo "-- simulator diagnostics"
-              tail -n 120 "${log%.log}.device.txt"
-            fi
+            perl -pe 's/\e\[[0-9;]*[A-Za-z]//g' "$log" | grep -v -E "^(RQ|EQ): |^\[(CountlyFlutter|Test Server)\]" | tail -n 300
             echo "::endgroup::"
           done
 
@@ -168,4 +272,14 @@ jobs:
         with:
           name: integration-test-logs-ios-${{ matrix.shard }}
           path: test_results/
+          if-no-files-found: ignore
+
+      # The result bundle times each test's app launch, automation setup and teardown, which the logs do not show.
+      - name: Upload the test result bundle
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-test-xcresult-ios-${{ matrix.shard }}
+          path: example/build/ios_results_*.xcresult
+          retention-days: 7
           if-no-files-found: ignore

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
@@ -13,8 +13,7 @@ import 'sbs_utils.dart';
 /// - User property cache limit restricts how many custom user properties are cached
 /// - Journey trigger events control which events trigger content zone refresh
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_200F_test', (WidgetTester tester) async {
+  patrolTest('SBS_200F_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,

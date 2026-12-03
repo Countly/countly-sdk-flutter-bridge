@@ -2,15 +2,14 @@ import 'dart:async';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// A remote config download that cannot run calls its callback with an error instead of never
 /// calling it, so an app waiting for remote config before it starts does not wait forever.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Remote config downloads without consent call back with an error', (WidgetTester tester) async {
+  patrolTest('Remote config downloads without consent call back with an error', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).setRequiresConsent(true));
     const Duration limit = Duration(seconds: 10);
 

@@ -2,15 +2,14 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// The deprecated "Countly.setProperty" sets a predefined key such as "email" in its predefined
 /// field, and any other key as a custom property, on every platform.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Deprecated setProperty routes predefined keys to predefined fields', (WidgetTester tester) async {
+  patrolTest('Deprecated setProperty routes predefined keys to predefined fields', (PatrolIntegrationTester $) async {
     await Countly.initWithConfig(CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true));
     // Values are unique per run because the request queue survives between runs on a device.
     final String run = DateTime.now().millisecondsSinceEpoch.toString();

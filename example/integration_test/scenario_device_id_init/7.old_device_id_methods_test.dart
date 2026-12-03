@@ -1,6 +1,6 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// 7. Init with no device ID in config
@@ -8,8 +8,7 @@ import '../utils.dart';
 /// B.Change device ID without merge
 /// C.Enter temporary ID mode
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('7.Old device ID methods test', (WidgetTester tester) async {
+  patrolTest('7.Old device ID methods test', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     await Countly.initWithConfig(config);

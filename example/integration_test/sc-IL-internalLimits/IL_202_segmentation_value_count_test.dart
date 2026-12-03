@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Check if setting setMaxSegmentationValues to 1 limits the segmentation value count
@@ -14,8 +14,7 @@ import '../utils.dart';
 
 const int MAX_SEGMENTATION_COUNT = 1;
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK with setMaxSegmentationValues', (WidgetTester tester) async {
+  patrolTest('Init SDK with setMaxSegmentationValues', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.sdkInternalLimits.setMaxSegmentationValues(MAX_SEGMENTATION_COUNT);

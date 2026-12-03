@@ -3,15 +3,14 @@ import 'dart:ui';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 /// Crash reporting records Flutter and asynchronous errors and still passes each one on to the
 /// handlers the app set before init, such as another crash reporting tool.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Crash reporting records errors and passes them on to the handlers set before it', (WidgetTester tester) async {
+  patrolTest('Crash reporting records errors and passes them on to the handlers set before it', (PatrolIntegrationTester $) async {
     final FlutterExceptionHandler? bindingFlutterHandler = FlutterError.onError;
     final ErrorCallback? bindingPlatformHandler = PlatformDispatcher.instance.onError;
     final List<String> appFlutterErrors = [];

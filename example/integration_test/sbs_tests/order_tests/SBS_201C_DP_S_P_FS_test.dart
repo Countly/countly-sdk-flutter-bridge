@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../../event_tests/event_utils.dart';
 import '../../utils.dart';
@@ -19,8 +19,7 @@ import '../sbs_utils.dart';
 /// - Provided SBS is omitted because already stored SBS
 /// - The FS answer replaces S as a whole, so segmentation values fall back to 2 #DP
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_201C_DP_S_P_FS_test', (WidgetTester tester) async {
+  patrolTest('SBS_201C_DP_S_P_FS_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,
@@ -40,7 +39,7 @@ void main() {
     config.sdkInternalLimits.setMaxKeyLength(3).setMaxValueSize(5).setMaxSegmentationValues(2);
 
     await Countly.initWithConfig(config);
-    await Future.delayed(const Duration(seconds: 2));
+    await waitUntil(() async => (await getServerConfig())['c']?['lkl'] == 8);
 
     await Countly.instance.events.recordEvent('ThisWillCLIPPED_BY_FS', {'no1': 'valueCLIPPED_BY_DP', 'no2': 'valueCLIPPED_BY_DP', 'no3': 'valueCLIPPED_BY_DP', 'no4': 'valueCLIPPED_BY_DP', 'no5': 'valueCLIPPED_BY_DP'});
     List<String> rq = await getRequestQueue();

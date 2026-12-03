@@ -1,13 +1,12 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Goal of this test is to check if no apm configuration is set, no requests are sent to the server regarding apm
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Check no apm configuration', (WidgetTester tester) async {
+  patrolTest('Check no apm configuration', (PatrolIntegrationTester $) async {
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.apm.setAppStartTimestampOverride(1620000000000); // set app start timestamp and it should be ignored
     await Countly.initWithConfig(config);

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 import 'view_utils.dart';
 
@@ -13,8 +13,7 @@ import 'view_utils.dart';
 /// and returns to foreground.
 ///
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Background and foreground with manual view restart disabled', (WidgetTester tester) async {
+  patrolTest('Background and foreground with manual view restart disabled', (PatrolIntegrationTester $) async {
     // Initialize the SDK with disableViewRestartForManualRecording
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.disableViewRestartForManualRecording();

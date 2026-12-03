@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
@@ -14,8 +14,7 @@ import '../utils.dart';
  * Uses a local test server to capture and validate request headers.
  */
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('addCustomNetworkRequestHeaders_test', (WidgetTester tester) async {
+  patrolTest('addCustomNetworkRequestHeaders_test', (PatrolIntegrationTester $) async {
     List<HttpHeaders> headersArray = <HttpHeaders>[];
     await createServer(
       <Map<String, List<String>>>[],

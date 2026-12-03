@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../../utils.dart';
 
 /// Manual session obeys no consent rules or not
 /// expected requests are below
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('200_CR_CG_M_test', (WidgetTester tester) async {
+  patrolTest('200_CR_CG_M_test', (PatrolIntegrationTester $) async {
+    final WidgetTester tester = $.tester;
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true).enableManualSessionHandling().setRequiresConsent(true).giveAllConsents();
     await Countly.initWithConfig(config);

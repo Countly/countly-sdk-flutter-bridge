@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../../event_tests/event_utils.dart';
 import '../../utils.dart';
@@ -17,8 +17,7 @@ import '../sbs_utils.dart';
 /// - Segmentation values are truncated to 4 characters #S
 /// - The FS answer replaces S as a whole, so segmentation values fall back to 2 #DP
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_201B_DP_S_FS_test', (WidgetTester tester) async {
+  patrolTest('SBS_201B_DP_S_FS_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,

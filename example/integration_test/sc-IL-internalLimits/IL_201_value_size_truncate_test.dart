@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 import '../utils.dart';
 
 /// Check if setting setMaxValueSize to 1 truncates the values
@@ -18,8 +18,7 @@ import '../utils.dart';
 
 const int MAX_VALUE_SIZE = 1;
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Init SDK with setMaxValueSize', (WidgetTester tester) async {
+  patrolTest('Init SDK with setMaxValueSize', (PatrolIntegrationTester $) async {
     // Initialize the SDK
     CountlyConfig config = CountlyConfig(SERVER_URL, APP_KEY).setLoggingEnabled(true);
     config.sdkInternalLimits.setMaxValueSize(MAX_VALUE_SIZE);

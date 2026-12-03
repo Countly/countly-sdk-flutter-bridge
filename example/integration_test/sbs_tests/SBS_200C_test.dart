@@ -3,15 +3,14 @@ import 'dart:io';
 
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 import 'sbs_utils.dart';
 
 /// use auto sessions for showing session update
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('SBS_200C_test', (WidgetTester tester) async {
+  patrolTest('SBS_200C_test', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
     await createServerWithConfig(requestArray, {
       'v': 1,
@@ -62,7 +61,8 @@ void main() {
     // however this adds up to 6 request
     // because our RQ limit is 5 the first consent request where all false is dropped
 
-    await Future.delayed(const Duration(seconds: 25));
+    // Updates land ~5s, ~15s and ~25s after consent; 20s keeps the third one out of the window.
+    await Future.delayed(const Duration(seconds: 20));
     rq = await getRequestQueueParsed();
     expect(rq.length, 5); // 5 request at max could be
     expect(requestArray.length, 0); // none request sent after sc request

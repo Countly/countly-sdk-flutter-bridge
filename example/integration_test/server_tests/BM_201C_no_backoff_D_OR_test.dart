@@ -1,12 +1,11 @@
 import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import '../utils.dart';
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('BM_201C_backoffDelay_oldRequests', (WidgetTester tester) async {
+  patrolTest('BM_201C_backoffDelay_oldRequests', (PatrolIntegrationTester $) async {
     List<Map<String, List<String>>> requestArray = <Map<String, List<String>>>[];
 
     // Initialize the SDK
@@ -53,7 +52,10 @@ void main() {
     await createServer(requestArray, delay: 11);
     Countly.instance.attemptToSendStoredRequests();
 
-    await Future.delayed(const Duration(seconds: 90));
+    // each answer takes 11s, and a send that failed before the server existed can hold the iOS queue for its 30s timeout
+    await waitUntil(() async => (await getRequestQueue()).length <= 1, timeout: const Duration(seconds: 180), interval: const Duration(seconds: 1));
+    // longer than one 11s answer, so a request sent after the backoff would show
+    await Future.delayed(const Duration(seconds: 15));
     requestList = await getRequestQueue();
     eventList = await getEventQueue();
     expect(requestList.length, 1); // backed off after session req

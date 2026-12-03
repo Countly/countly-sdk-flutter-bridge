@@ -3,6 +3,7 @@ import 'package:countly_flutter/countly_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:patrol/patrol.dart';
 
 import 'utils.dart';
 import 'web_utils_stub.dart' if (dart.library.html) 'web_utils.dart';
@@ -10,14 +11,14 @@ import 'web_utils_stub.dart' if (dart.library.html) 'web_utils.dart';
 /// Web-only device ID change tests.
 /// On non-web platforms, a single placeholder test passes so the runner doesn't fail.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-
   if (!kIsWeb) {
-    testWidgets('device_id_test (web-only, skipped on native)', (WidgetTester tester) async {
+    patrolTest('device_id_test (web-only, skipped on native)', (PatrolIntegrationTester $) async {
       // This test suite is web-only. On native platforms, this placeholder passes.
     });
     return;
   }
+
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group("Device ID change tests", () {
     tearDown(() async {

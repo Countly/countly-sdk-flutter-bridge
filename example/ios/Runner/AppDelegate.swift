@@ -8,9 +8,30 @@ import countly_flutter
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    wipeAppDataForPatrolTest()
     // For push notification received and action callbacks
     CountlyFlutterPlugin.startObservingNotifications()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Deletes the app's stored data when Patrol launches the app for an integration test, before the SDK reads any of
+  /// it, so every test starts like a fresh install. Patrol sets PATROL_APP_SERVER_PORT only on those launches.
+  private func wipeAppDataForPatrolTest() {
+    guard ProcessInfo.processInfo.environment["PATROL_APP_SERVER_PORT"] != nil else { return }
+    if let bundleId = Bundle.main.bundleIdentifier {
+      UserDefaults.standard.removePersistentDomain(forName: bundleId)
+    }
+    let fileManager = FileManager.default
+    let searchPaths: [FileManager.SearchPathDirectory] = [
+      .applicationSupportDirectory, .cachesDirectory, .documentDirectory
+    ]
+    var directories = searchPaths.compactMap { fileManager.urls(for: $0, in: .userDomainMask).first }
+    directories.append(fileManager.temporaryDirectory)
+    for directory in directories {
+      for item in (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {
+        try? fileManager.removeItem(at: item)
+      }
+    }
   }
 
   /// Registers the plugins with the Flutter engine of the scene's storyboard, which exists only
