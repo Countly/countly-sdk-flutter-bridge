@@ -52,7 +52,10 @@ void main() {
     await createServer(requestArray, delay: 11);
     Countly.instance.attemptToSendStoredRequests();
 
-    await Future.delayed(const Duration(seconds: 90));
+    // each answer takes 11s, and a send that failed before the server existed can hold the iOS queue for its 30s timeout
+    await waitUntil(() async => (await getRequestQueue()).length <= 1, timeout: const Duration(seconds: 180), interval: const Duration(seconds: 1));
+    // longer than one 11s answer, so a request sent after the backoff would show
+    await Future.delayed(const Duration(seconds: 15));
     requestList = await getRequestQueue();
     eventList = await getEventQueue();
     expect(requestList.length, 1); // backed off after session req
