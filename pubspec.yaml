@@ -5,6 +5,12 @@ homepage: https://support.count.ly/hc/en-us/articles/360037944212
 repository: https://github.com/Countly/countly-sdk-flutter-bridge
 issue_tracker: https://github.com/Countly/countly-sdk-flutter-bridge/issues
 documentation: https://support.count.ly/hc/en-us/articles/360037944212
+topics:
+    - analytics
+    - crash-reporting
+    - remote-config
+    - push-notifications
+    - consent
 platforms:
     android:
     ios:
