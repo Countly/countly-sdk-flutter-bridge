@@ -33,8 +33,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Map<String, dynamic> sentConfig;
-  late String? resultBeforeInit;
-  late int filterCallsBeforeInit;
   late bool Function(Object, StackTrace)? platformErrorHandler;
   late CountlyConfig config;
 
@@ -45,9 +43,6 @@ void main() {
         filtered.add(<String, Object>{'stackTrace': crash.stackTrace, 'crashSegmentation': Map<String, Object>.of(crash.crashSegmentation), 'fatal': crash.fatal});
         return filterBehaviour?.call(crash) ?? false;
       });
-
-    resultBeforeInit = await Countly.logException('before init', true);
-    filterCallsBeforeInit = filtered.length;
 
     sentConfig = await initConfigSentFor(config);
     platformErrorHandler = PlatformDispatcher.instance.onError;
@@ -63,11 +58,6 @@ void main() {
   test('the config returns the crash filter it was given and init sends nothing for it to the platform', () {
     expect(config.globalCrashFilterCallback, isNotNull);
     expect(sentConfig.keys.where((String key) => key.toLowerCase().contains('filter')), isEmpty);
-  });
-
-  test('the filter is not called for a crash recorded before init', () {
-    expect(resultBeforeInit, '"initWithConfig" must be called before "logException"');
-    expect(filterCallsBeforeInit, 0);
   });
 
   test('a crash the filter keeps unchanged is sent as it was recorded', () async {
@@ -140,17 +130,59 @@ void main() {
     ]);
   });
 
-  test('a filter that throws does not break the call and the crash is sent unchanged', () async {
+  test('a list in the segmentation the filter changes stays as it was in the app', () async {
+    filterBehaviour = (CrashData crash) {
+      (crash.crashSegmentation['tags'] as List<String>).clear();
+      return false;
+    };
+    final List<String> tags = <String>['beta', 'eu'];
+
+    await Countly.logException('error', true, <String, Object>{'tags': tags});
+
+    expect(tags, <String>['beta', 'eu']);
+    expect(sentCrashes, <List<dynamic>>[
+      <dynamic>['error', 'true', 'tags', '[]'],
+    ]);
+  });
+
+  test('a filter that throws drops the crash and does not break the call', () async {
     filterBehaviour = (CrashData crash) {
       crash.stackTrace = 'half edited';
       throw StateError('filter failure');
     };
 
-    final Future<String?> call = Countly.logException('original error', true, <String, Object>{'a': 'b'});
+    final String? result = await Countly.logException('no account for user@example.com', true, <String, Object>{'a': 'b'});
 
-    await expectLater(call, completes);
+    expect(result, 'logException, the crash filter dropped the crash');
+    expect(sentCrashes, isEmpty);
+  });
+
+  test('an error in work the filter started is not recorded as a crash', () async {
+    filterBehaviour = (CrashData crash) {
+      Future<void>.delayed(Duration.zero, () => throw StateError('upload failed'));
+      return false;
+    };
+
+    // An error that leaves the filter's own zone would fail this test as uncaught.
+    await Countly.logException('error', true);
+    await pumpEventQueue();
+
+    expect(filtered.length, 1);
+    expect(sentCrashes.length, 1);
+  });
+
+  test('a crash that work of the filter records later is sent without calling the filter again', () async {
+    filterBehaviour = (CrashData crash) {
+      Future<void>.delayed(Duration.zero, () => Countly.logException('upload failed', true));
+      return true;
+    };
+
+    await Countly.logException('outer error', true);
+    await pumpEventQueue();
+
+    expect(filtered.map((Map<String, Object> crash) => crash['stackTrace']), <String>['outer error']);
     expect(sentCrashes, <List<dynamic>>[
-      <dynamic>['original error', 'true', 'a', 'b'],
+      <dynamic>['upload failed', 'true'],
     ]);
   });
 
@@ -195,5 +227,22 @@ void main() {
     expect(sentCrashes, <List<dynamic>>[
       <dynamic>['Bad state: kept async error\n#0 timer', 'true'],
     ]);
+  });
+
+  test('a second initWithConfig leaves the filter as it is', () async {
+    await Countly.initWithConfig(CountlyConfig('https://example.com', 'app_key'));
+
+    await Countly.logException('error', true);
+
+    expect(filtered.length, 1);
+  });
+
+  // Last, as it stops the SDK.
+  test('the filter is not called for a crash recorded while the SDK is stopped', () async {
+    await Countly.instance.halt();
+
+    expect(await Countly.logException('stopped', true), '"initWithConfig" must be called before "logException"');
+    expect(filtered, isEmpty);
+    expect(sentCrashes, isEmpty);
   });
 }
