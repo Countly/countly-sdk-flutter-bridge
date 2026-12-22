@@ -148,6 +148,10 @@ jobs:
       - name: Check what the archive would carry
         run: python3 .github/scripts/check_package_contents.py pub-dry-run.txt
 
+      # pub.dev builds the API docs only after a release; a dartdoc error fails here, warnings do not.
+      - name: Check that the API docs build
+        run: dart doc --dry-run
+
       - name: Upload the dry run output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
