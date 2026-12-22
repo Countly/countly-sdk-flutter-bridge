@@ -13,9 +13,6 @@ on:
       tag_name:
         type: string
         required: true
-      body:
-        type: string
-        required: false
       html_url:
         type: string
         required: true
@@ -47,7 +44,7 @@ jobs:
         id: notes
         shell: python
         env:
-          RELEASE_BODY: ${{ inputs.body || github.event.release.body }}
+          RELEASE_BODY: ${{ github.event.release.body }}
           CHANGELOG_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ env.TAG }}/CHANGELOG.md
         run: |
           import os, re, secrets

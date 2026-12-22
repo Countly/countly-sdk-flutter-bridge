@@ -68,7 +68,6 @@ jobs:
     permissions:
       contents: write
     outputs:
-      body: ${{ steps.notes.outputs.body }}
       url: ${{ steps.create.outputs.url }}
       released_by: ${{ steps.create.outputs.released_by }}
     steps:
@@ -76,18 +75,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Take the release notes from the CHANGELOG
-        id: notes
         run: |
           awk -v heading="## $GITHUB_REF_NAME" '$0 == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "::error file=CHANGELOG.md::the section \"## $GITHUB_REF_NAME\" is empty"
             exit 1
           fi
-          {
-            echo 'body<<CHANGELOG_SECTION_END'
-            cat notes.md
-            echo 'CHANGELOG_SECTION_END'
-          } >> "$GITHUB_OUTPUT"
 
       - name: Create the release
         id: create
@@ -119,7 +112,6 @@ jobs:
     uses: ./.github/workflows/release_notice.yml
     with:
       tag_name: ${{ github.ref_name }}
-      body: ${{ needs.release.outputs.body }}
       html_url: ${{ needs.release.outputs.url }}
       actor: ${{ needs.release.outputs.released_by }}
     secrets: inherit
