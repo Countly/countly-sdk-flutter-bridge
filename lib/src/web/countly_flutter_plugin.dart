@@ -38,6 +38,9 @@ class CountlyFlutterPlugin {
   /// The performance traces of this plugin.
   WebApm _apm = WebApm();
 
+  /// The segmentation of the config that every crash carries, below the crash's own.
+  Map<String, dynamic> _customCrashSegment = {};
+
   /// Whether the crash given to the Web SDK comes from the Dart side, which passed it to the crash filter already.
   bool _crashAlreadyFiltered = false;
 
@@ -246,8 +249,8 @@ class CountlyFlutterPlugin {
       String exceptionString = data[0] as String;
       bool nonfatal = data[1] == 'true';
 
-      Map<String, dynamic> segments = _extractMap(data, idxStart: 2);
-      // Without segmentation of its own, the Web SDK uses the one given to track_errors.
+      // Merged here, as the Web SDK uses the segmentation given to track_errors only for a crash that has none.
+      Map<String, dynamic> segments = {..._customCrashSegment, ..._extractMap(data, idxStart: 2)};
       _crashAlreadyFiltered = true;
       try {
         countly.recordError({'stack': exceptionString}.jsify()!, nonfatal, segments.isEmpty ? null : segments.jsify());
@@ -268,6 +271,7 @@ class CountlyFlutterPlugin {
     } else if (call.method == 'halt') {
       countly.halt();
       _countly = null;
+      _customCrashSegment = {};
       _apm = WebApm();
       _pendingNotifications.clear();
       _pendingOpenedNotifications.clear();
@@ -1226,6 +1230,7 @@ class CountlyFlutterPlugin {
 
     // One call, as the Web SDK keeps the segmentation of the first track_errors call on a page.
     Object? customCrashSegment = config['customCrashSegment'];
+    _customCrashSegment = _asMap(customCrashSegment);
     if (customCrashSegment != null) {
       countly.track_errors(customCrashSegment.jsify());
     } else if (config['enableUnhandledCrashReporting'] == true) {

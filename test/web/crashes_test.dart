@@ -17,7 +17,7 @@ void main() {
   setUpWebPlugin();
 
   // Runs first, as the Web SDK keeps the segmentation of the first track_errors call on a page.
-  test('Handled exceptions carry the crash logs and their own segmentation, or else the custom crash segment', () async {
+  test('Handled exceptions carry the crash logs, and the custom crash segment below their own segmentation', () async {
     await Countly.initWithConfig(testConfig()
       ..enableCrashReporting()
       ..setCustomCrashSegment({'build': 'ci', 'screen': 'unknown'}));
@@ -32,7 +32,7 @@ void main() {
     expect(crashes, hasLength(2));
     expect(crashes[0]['_nonfatal'], isTrue);
     expect(crashes[0]['_error'], contains('payment failed'));
-    expect(crashes[0]['_custom'], {'screen': 'cart'});
+    expect(crashes[0]['_custom'], {'build': 'ci', 'screen': 'cart'});
     expect(crashes[0]['_logs'], contains('opened the cart'));
     expect(crashes[0]['_logs'], contains('tapped pay'));
     expect(crashes[1]['_nonfatal'], isFalse);

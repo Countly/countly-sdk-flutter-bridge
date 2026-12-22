@@ -1,5 +1,6 @@
 ## XX.XX.XX
 * Added "setGlobalCrashFilterCallback" to "CountlyConfig", to drop or change the crashes recorded from Dart before they are sent: return true to drop the crash. On web it also gets the errors the Web SDK catches itself. Crashes the Android and iOS SDKs catch themselves are not passed to it.
+* Mitigated an issue on web where a crash recorded with its own segmentation lost the custom crash segment set with "setCustomCrashSegment".
 
 ## 26.8.0
 * !! Major breaking change !! Removed functions and config options deprecated since 24.4.0 or earlier. Apps that still call them do not compile until they use the replacements:
