@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:countly_flutter/countly_flutter.dart' as cly;
+import 'package:countly_flutter/src/crash_filter.dart';
 import 'package:countly_flutter/src/web/countly_sdk_web_interop.dart';
 import 'package:countly_flutter/src/web/json_interop.dart';
 import 'package:countly_flutter/src/web/plugin_config.dart';
@@ -36,6 +37,9 @@ class CountlyFlutterPlugin {
 
   /// The performance traces of this plugin.
   WebApm _apm = WebApm();
+
+  /// Whether the crash given to the Web SDK comes from the Dart side, which passed it to the crash filter already.
+  bool _crashAlreadyFiltered = false;
 
   /// How many push notification events are kept while no "onNotification" registration waits.
   static const int maxPendingNotifications = 50;
@@ -244,7 +248,12 @@ class CountlyFlutterPlugin {
 
       Map<String, dynamic> segments = _extractMap(data, idxStart: 2);
       // Without segmentation of its own, the Web SDK uses the one given to track_errors.
-      countly.recordError({'stack': exceptionString}.jsify()!, nonfatal, segments.isEmpty ? null : segments.jsify());
+      _crashAlreadyFiltered = true;
+      try {
+        countly.recordError({'stack': exceptionString}.jsify()!, nonfatal, segments.isEmpty ? null : segments.jsify());
+      } finally {
+        _crashAlreadyFiltered = false;
+      }
     } else if (call.method == 'addCrashLog') {
       countly.add_log(data[0] as String);
     } else if (call.method == 'throwNativeException') {
@@ -814,6 +823,32 @@ class CountlyFlutterPlugin {
     globalContext.callMethod('dispatchEvent'.toJS, event);
   }
 
+  /// Passes a crash the Web SDK caught itself to the crash filter, and returns the crash to send, or null to drop it.
+  /// Flutter reports uncaught asynchronous errors to Dart code on Android and iOS only, on web just the Web SDK sees them.
+  JSObject? _filterCaughtCrash(JSObject crash) {
+    if (_crashAlreadyFiltered) {
+      return crash;
+    }
+    final String stackTrace = '${crash['_error'].dartify() ?? ''}';
+    final Map<String, Object> segmentation = {
+      for (final MapEntry<String, dynamic> entry in _asMap(_dartify(crash['_custom'])).entries)
+        if (entry.value != null) entry.key: entry.value as Object
+    };
+    final bool fatal = _dartify(crash['_nonfatal']) != true;
+    final cly.CrashData? filtered = CrashFilter.apply(stackTrace, segmentation, fatal);
+    if (filtered == null) {
+      return null;
+    }
+    if (filtered.stackTrace != stackTrace) {
+      // The title holds the message of the error, which the filter just changed. Without a title, the server takes the first line of the stack trace.
+      crash.delete('_name'.toJS);
+    }
+    crash['_error'] = filtered.stackTrace.toJS;
+    crash['_custom'] = filtered.crashSegmentation.jsify();
+    crash['_nonfatal'] = (!filtered.fatal).toJS;
+    return crash;
+  }
+
   /// The answer to a call the Web SDK has no equivalent for. A Dart callback waiting for it learns
   /// that it failed.
   Future<dynamic> _unavailableAnswer(String method, List<dynamic> data) async {
@@ -1160,6 +1195,9 @@ class CountlyFlutterPlugin {
       webConfig['remote_config'] = ((JSAny? error, JSAny? remoteConfigs) {
         _notifyRemoteConfigResult(error, remoteConfigs, true, requestIDGlobalCallback);
       }).toJS;
+    }
+    if (CrashFilter.callback != null) {
+      webConfig['crash_filter_callback'] = ((JSObject crash) => _filterCaughtCrash(crash)).toJS;
     }
     // Given at init, so that a click the service worker replays when the page loads is not missed.
     if (config['vapidPublicKey'] != null) {

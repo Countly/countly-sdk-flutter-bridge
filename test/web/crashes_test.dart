@@ -82,4 +82,42 @@ void main() {
     expect(crash['_nonfatal'], isFalse);
     expect(crash['_custom'], {'screen': 'login', 'filtered': 'yes'});
   });
+
+  test('The crash filter gets the errors the Web SDK catches itself, and each logged crash once', () async {
+    final List<String> seen = [];
+    await Countly.initWithConfig(testConfig()
+      ..enableCrashReporting()
+      ..setGlobalCrashFilterCallback((CrashData crash) {
+        seen.add('${crash.fatal} ${crash.stackTrace.split('\n').first}');
+        crash.stackTrace = crash.stackTrace.replaceAll('throwNativeException', '<removed>');
+        crash.crashSegmentation['filtered'] = 'yes';
+        return crash.stackTrace.contains('ignored');
+      }));
+
+    await Countly.throwNativeException();
+    await Countly.logException('ignored', true);
+    await Countly.logException('kept', true);
+    await waitForHeartbeat();
+
+    expect(seen, [contains('A test crash requested through Countly.throwNativeException'), 'false ignored', 'false kept']);
+    expect(seen.first, startsWith('true '));
+    final List<Map<String, dynamic>> crashes = await queuedCrashes();
+    expect(crashes, hasLength(2));
+    expect(crashes[0]['_error'], contains('A test crash requested through Countly.<removed>'));
+    expect(crashes[0]['_custom'], containsPair('filtered', 'yes'));
+    expect(crashes[0]['_nonfatal'], isFalse);
+    expect(jsonEncode(crashes[0]), isNot(contains('throwNativeException')), reason: 'the title of the error is cleaned too');
+    expect(crashes[1]['_error'], contains('kept'));
+  });
+
+  test('A crash filter that throws drops the errors the Web SDK catches itself', () async {
+    await Countly.initWithConfig(testConfig()
+      ..enableCrashReporting()
+      ..setGlobalCrashFilterCallback((CrashData crash) => throw StateError('filter failure')));
+
+    await Countly.throwNativeException();
+    await waitForHeartbeat();
+
+    expect(await queuedCrashes(), isEmpty);
+  });
 }

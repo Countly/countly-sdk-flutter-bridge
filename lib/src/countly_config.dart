@@ -295,10 +295,17 @@ class CountlyConfig {
 
   /// Sets a callback that is called with each crash recorded from Dart before it is sent: the Flutter and Dart errors
   /// recorded automatically, and those given to [Countly.logException], [Countly.logExceptionEx] and
-  /// [Countly.logExceptionManual]. Return true to drop the crash, or change the fields of the [CrashData] to change
-  /// what is sent. Crashes the underlying Android, iOS and Web SDKs catch themselves are not passed to it.
+  /// [Countly.logExceptionManual]. On web it is also called with the errors the Web SDK catches itself. Crashes the
+  /// underlying Android and iOS SDKs catch themselves are not passed to it.
+  ///
+  /// Return true to drop the crash, or change the fields of the [CrashData] to change what is sent. When the callback
+  /// throws, the crash is dropped, because the callback may be there to remove personal data.
+  ///
   /// The callback is called inside the SDK's own calls, so it should return quickly and must not call the SDK. A crash
-  /// recorded while it runs is sent without being filtered.
+  /// recorded from it, also later by work it started, is sent without being filtered.
+  ///
+  /// Call [Countly.initWithConfig] at every start of the app, also when [Countly.isInitialized] returns true: on Android
+  /// the native SDK can outlive the Flutter engine, and a new engine knows the callback only from its own config.
   CountlyConfig setGlobalCrashFilterCallback(GlobalCrashFilterCallback callback) {
     _globalCrashFilterCallback = callback;
     return this;
