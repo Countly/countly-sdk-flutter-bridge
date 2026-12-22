@@ -1,3 +1,6 @@
+## XX.XX.XX
+* Added "setGlobalCrashFilterCallback" to "CountlyConfig" for dropping or changing the crashes recorded from Dart before they are sent: the Flutter and Dart errors recorded automatically, and those given to "logException", "logExceptionEx" and "logExceptionManual". It gets a "CrashData" with the stack trace, segmentation and fatal flag; return true to drop the crash. Crashes the underlying Android, iOS and Web SDKs catch themselves are not passed to it.
+
 ## 26.8.0
 * !! Major breaking change !! Removed functions and config options deprecated since 24.4.0 or earlier. Apps that still call them do not compile until they use the replacements:
   * "recordView", use "startAutoStoppedView" of "Countly.instance.views"

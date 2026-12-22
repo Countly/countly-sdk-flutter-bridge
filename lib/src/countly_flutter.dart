@@ -9,6 +9,7 @@ import 'content_builder.dart';
 import 'content_builder_internal.dart';
 import 'countly_config.dart';
 import 'countly_state.dart';
+import 'crash_data.dart';
 import 'device_id.dart';
 import 'device_id_internal.dart';
 import 'events.dart';
@@ -119,6 +120,12 @@ class Countly {
 
   /// Receives every log message of the SDK and its level, set from [CountlyConfig.setLogListener] by "initWithConfig".
   static LogListener? _logListener;
+
+  /// Called with each crash recorded from Dart before it is sent.
+  static GlobalCrashFilterCallback? _globalCrashFilterCallback;
+
+  /// Whether the crash filter is running, so that a crash it records itself does not call it again.
+  static bool _crashFilterRunning = false;
 
   static const String tag = 'CountlyFlutter';
 
@@ -362,6 +369,7 @@ class Countly {
       return msg;
     }
     _logListener = config.logListener;
+    _globalCrashFilterCallback = config.globalCrashFilterCallback;
     if (config.serverURL.isEmpty) {
       String msg = 'initWithConfig, serverURL cannot be empty';
       log(msg, logLevel: LogLevel.ERROR);
@@ -1791,18 +1799,42 @@ class Countly {
     }
     int segCount = segmentation != null ? segmentation.length : 0;
     log('Calling "logException":[$exception] nonfatal:[$nonfatal]: with segmentation count:[$segCount]');
-    List<String> args = [];
-    args.add(exception);
-    args.add(nonfatal.toString());
-    if (segmentation != null) {
-      segmentation.forEach((k, v) {
-        args.add(k.toString());
-        args.add(v.toString());
-      });
+    final CrashData? crash = _filterCrash(exception, segmentation, !nonfatal);
+    if (crash == null) {
+      String message = 'logException, the crash filter dropped the crash';
+      log(message);
+      return message;
     }
+    List<String> args = [];
+    args.add(crash.stackTrace);
+    args.add((!crash.fatal).toString());
+    crash.crashSegmentation.forEach((k, v) {
+      args.add(k.toString());
+      args.add(v.toString());
+    });
     final String? result = await _channel.invokeMethod('logException', <String, dynamic>{'data': json.encode(args)});
 
     return result;
+  }
+
+  /// Passes the crash to the crash filter set in the config, and returns the crash to send, or null when the filter
+  /// drops it. The filter gets a copy of [segmentation]. When it throws, and for a crash recorded while it runs, the
+  /// crash is sent as it was recorded.
+  static CrashData? _filterCrash(String stackTrace, Map<String, Object>? segmentation, bool fatal) {
+    final GlobalCrashFilterCallback? filter = _globalCrashFilterCallback;
+    if (filter == null || _crashFilterRunning) {
+      return CrashData(stackTrace, segmentation ?? <String, Object>{}, fatal);
+    }
+    final CrashData crash = CrashData(stackTrace, Map<String, Object>.of(segmentation ?? <String, Object>{}), fatal);
+    _crashFilterRunning = true;
+    try {
+      return filter(crash) ? null : crash;
+    } catch (e) {
+      log('_filterCrash, the crash filter threw, the crash is sent as it was recorded: $e', logLevel: LogLevel.ERROR);
+      return CrashData(stackTrace, segmentation ?? <String, Object>{}, fatal);
+    } finally {
+      _crashFilterRunning = false;
+    }
   }
 
   /// record duration of application processes

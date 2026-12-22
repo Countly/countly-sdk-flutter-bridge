@@ -59,4 +59,27 @@ void main() {
 
     expect((await queuedCrashes()).single['_nonfatal'], isFalse);
   });
+
+  test('The crash filter drops crashes and changes the crash report the Web SDK queues', () async {
+    await Countly.initWithConfig(testConfig()
+      ..setGlobalCrashFilterCallback((CrashData crash) {
+        if (crash.stackTrace.contains('ignored')) {
+          return true;
+        }
+        crash.stackTrace = crash.stackTrace.replaceAll('user@example.com', '<email>');
+        crash.crashSegmentation['filtered'] = 'yes';
+        crash.fatal = true;
+        return false;
+      }));
+
+    await Countly.logException('SocketException: ignored', true);
+    await Countly.logException('StateError: no account for user@example.com', true, {'screen': 'login'});
+    await waitForHeartbeat();
+
+    final Map<String, dynamic> crash = (await queuedCrashes()).single;
+    expect(crash['_error'], contains('StateError: no account for <email>'));
+    expect(crash['_error'], isNot(contains('user@example.com')));
+    expect(crash['_nonfatal'], isFalse);
+    expect(crash['_custom'], {'screen': 'login', 'filtered': 'yes'});
+  });
 }

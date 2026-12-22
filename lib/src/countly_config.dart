@@ -4,6 +4,7 @@ import 'configuration_interfaces/countly_config_experimental.dart';
 import 'configuration_interfaces/countly_config_limits.dart';
 import 'configuration_interfaces/countly_config_push.dart';
 import 'countly_flutter.dart';
+import 'crash_data.dart';
 import 'remote_config.dart';
 
 class CountlyConfig {
@@ -37,6 +38,7 @@ class CountlyConfig {
   bool? _enableUnhandledCrashReporting;
   Map<String, String>? _iaAttributionValues;
   Map<String, dynamic>? _customCrashSegment;
+  GlobalCrashFilterCallback? _globalCrashFilterCallback;
   Map<String, dynamic>? _providedUserProperties;
   bool _remoteConfigAutomaticTriggers = false;
   final List<RCDownloadCallback> _remoteConfigGlobalCallbacks = [];
@@ -138,6 +140,8 @@ class CountlyConfig {
   Map<String, String>? get iaAttributionValues => _iaAttributionValues;
 
   Map<String, dynamic>? get customCrashSegment => _customCrashSegment;
+
+  GlobalCrashFilterCallback? get globalCrashFilterCallback => _globalCrashFilterCallback;
 
   bool? get enableUnhandledCrashReporting => _enableUnhandledCrashReporting;
 
@@ -286,6 +290,17 @@ class CountlyConfig {
   /// [Map<String, dynamic> customCrashSegment] - crashSegment segmentation information. Accepted values are "Integer", "String", "Double", "Boolean"
   CountlyConfig setCustomCrashSegment(Map<String, dynamic> customCrashSegment) {
     _customCrashSegment = customCrashSegment;
+    return this;
+  }
+
+  /// Sets a callback that is called with each crash recorded from Dart before it is sent: the Flutter and Dart errors
+  /// recorded automatically, and those given to [Countly.logException], [Countly.logExceptionEx] and
+  /// [Countly.logExceptionManual]. Return true to drop the crash, or change the fields of the [CrashData] to change
+  /// what is sent. Crashes the underlying Android, iOS and Web SDKs catch themselves are not passed to it.
+  /// The callback is called inside the SDK's own calls, so it should return quickly and must not call the SDK. A crash
+  /// recorded while it runs is sent without being filtered.
+  CountlyConfig setGlobalCrashFilterCallback(GlobalCrashFilterCallback callback) {
+    _globalCrashFilterCallback = callback;
     return this;
   }
 

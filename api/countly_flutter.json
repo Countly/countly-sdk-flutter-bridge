@@ -3114,6 +3114,28 @@
             "isDeprecated": false,
             "isExperimental": false,
             "isStatic": false,
+            "name": "setGlobalCrashFilterCallback",
+            "parameters": [
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": true,
+                "name": "callback",
+                "relativePath": "lib/src/countly_config.dart",
+                "typeName": "bool Function(CrashData)"
+              }
+            ],
+            "relativePath": "lib/src/countly_config.dart",
+            "returnTypeName": "CountlyConfig",
+            "type": "method",
+            "typeParameterNames": []
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isStatic": false,
             "name": "setGlobalViewSegmentation",
             "parameters": [
               {
@@ -3775,6 +3797,17 @@
             "name": "experimental",
             "relativePath": "lib/src/countly_config.dart",
             "typeName": "CountlyConfigExperimental"
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": false,
+            "isWriteable": false,
+            "name": "globalCrashFilterCallback",
+            "relativePath": "lib/src/countly_config.dart",
+            "typeName": "bool Function(CrashData)?"
           },
           {
             "entryPoints": [],
@@ -5608,6 +5641,98 @@
         "isSealed": false,
         "name": "CountlyState",
         "relativePath": "lib/src/countly_state.dart",
+        "superTypeNames": [
+          "Object"
+        ],
+        "typeParameterNames": []
+      },
+      {
+        "entryPoints": [
+          "countly_flutter.dart"
+        ],
+        "executableDeclarations": [
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isStatic": false,
+            "name": "new",
+            "parameters": [
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": true,
+                "name": "stackTrace",
+                "relativePath": "lib/src/crash_data.dart",
+                "typeName": "String"
+              },
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": true,
+                "name": "crashSegmentation",
+                "relativePath": "lib/src/crash_data.dart",
+                "typeName": "Map<String, Object>"
+              },
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": true,
+                "name": "fatal",
+                "relativePath": "lib/src/crash_data.dart",
+                "typeName": "bool"
+              }
+            ],
+            "relativePath": "lib/src/crash_data.dart",
+            "returnTypeName": "CrashData",
+            "type": "constructor",
+            "typeParameterNames": []
+          }
+        ],
+        "fieldDeclarations": [
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": false,
+            "isWriteable": true,
+            "name": "crashSegmentation",
+            "relativePath": "lib/src/crash_data.dart",
+            "typeName": "Map<String, Object>"
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": false,
+            "isWriteable": true,
+            "name": "fatal",
+            "relativePath": "lib/src/crash_data.dart",
+            "typeName": "bool"
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": false,
+            "isWriteable": true,
+            "name": "stackTrace",
+            "relativePath": "lib/src/crash_data.dart",
+            "typeName": "String"
+          }
+        ],
+        "isDeprecated": false,
+        "isExperimental": false,
+        "isRequired": false,
+        "isSealed": false,
+        "name": "CrashData",
+        "relativePath": "lib/src/crash_data.dart",
         "superTypeNames": [
           "Object"
         ],
@@ -7953,6 +8078,16 @@
         "isExperimental": false,
         "name": "ContentCallback",
         "relativePath": "lib/src/content_builder.dart"
+      },
+      {
+        "aliasedTypeName": "bool Function(CrashData)",
+        "entryPoints": [
+          "countly_flutter.dart"
+        ],
+        "isDeprecated": false,
+        "isExperimental": false,
+        "name": "GlobalCrashFilterCallback",
+        "relativePath": "lib/src/crash_data.dart"
       },
       {
         "aliasedTypeName": "void Function(String, LogLevel)",
