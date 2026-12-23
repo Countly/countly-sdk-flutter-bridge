@@ -23,6 +23,7 @@ FORBIDDEN = {
     "MyApplication": "a stray local Android project that is not part of the plugin",
     ".idea": "IDE configuration",
     "build": "build output",
+    "pub-dry-run.txt": "the output of the dry run, which belongs outside the package",
 }
 
 # Files that must appear somewhere in the archive, with why each one matters.

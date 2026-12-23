@@ -143,10 +143,10 @@ jobs:
 
       # The dry run fails even on harmless warnings, so its output is checked instead of its exit code.
       - name: Dry run the publish
-        run: flutter pub publish --dry-run 2>&1 | tee pub-dry-run.txt || true
+        run: flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/pub-dry-run.txt" || true
 
       - name: Check what the archive would carry
-        run: python3 .github/scripts/check_package_contents.py pub-dry-run.txt
+        run: python3 .github/scripts/check_package_contents.py "$RUNNER_TEMP/pub-dry-run.txt"
 
       # pub.dev builds the API docs only after a release; a dartdoc error fails here, warnings do not. A dry run of
       # dartdoc writes no page, so it misses two libraries that would write the same one.
@@ -158,7 +158,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pub-dry-run
-          path: pub-dry-run.txt
+          path: ${{ runner.temp }}/pub-dry-run.txt
           if-no-files-found: warn
 
   build:
