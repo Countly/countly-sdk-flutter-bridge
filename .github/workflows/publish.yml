@@ -54,6 +54,11 @@ jobs:
       - name: Check what the archive would carry
         run: python3 .github/scripts/check_package_contents.py pub-dry-run.txt
 
+      # pub.dev builds the API docs only after a release; a dartdoc error fails here, warnings do not. A dry run of
+      # dartdoc writes no page, so it misses two libraries that would write the same one.
+      - name: Check that the API docs build
+        run: dart doc --output "$RUNNER_TEMP/api-docs"
+
       # The pub.dev token made from the OIDC token is short lived, so it is made right before the upload.
       - name: Set up the pub.dev token
         uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
