@@ -75,7 +75,7 @@ jobs:
 
       - name: Take the release notes from the CHANGELOG
         run: |
-          awk -v heading="## $GITHUB_REF_NAME" '$0 == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
+          awk -v heading="## $GITHUB_REF_NAME" '{ line = $0; sub(/[ \t\r]+$/, "", line) } line == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "::error file=CHANGELOG.md::the section \"## $GITHUB_REF_NAME\" is empty"
             exit 1
