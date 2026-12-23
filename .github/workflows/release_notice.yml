@@ -21,7 +21,13 @@ permissions:
 
 jobs:
   build:
+    name: Announce on ${{ matrix.channel }}
     runs-on: ubuntu-latest
+    strategy:
+      # Each channel has its own job, so "Re-run failed jobs" repeats only the notice that was refused.
+      fail-fast: false
+      matrix:
+        channel: [Slack, Discord]
     env:
       TAG: ${{ inputs.tag_name || github.event.release.tag_name || inputs.tag }}
     steps:
@@ -127,6 +133,9 @@ jobs:
                   handle.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
       - name: Send custom JSON data to Slack workflow
         id: slack
+        if: matrix.channel == 'Slack'
+        # Without a limit, an address that never answers holds the run for six hours.
+        timeout-minutes: 5
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_RELEASE }}
@@ -143,8 +152,8 @@ jobs:
               "html_url": "${{ steps.notes.outputs.url }}"
             }
       - name: Send custom JSON data to Discord
-        # Discord gets the notice also when Slack refused it.
-        if: ${{ !cancelled() && steps.notes.outcome == 'success' }}
+        if: matrix.channel == 'Discord'
+        timeout-minutes: 5
         uses: sarisia/actions-status-discord@74e2ad0c4e57ca8b9ba6aee75d5a7841497bbb87 # v1.16.1
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
