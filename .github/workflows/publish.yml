@@ -68,7 +68,6 @@ jobs:
     permissions:
       contents: write
     outputs:
-      url: ${{ steps.create.outputs.url }}
       released_by: ${{ steps.create.outputs.released_by }}
     steps:
       - name: Checkout SDK code
@@ -96,7 +95,6 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --latest="$latest"
           fi
-          echo "url=$(gh release view "$GITHUB_REF_NAME" --json url --jq .url)" >> "$GITHUB_OUTPUT"
           # A merge in GitHub makes the person who merged the release pull request the author of the tagged commit.
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             by="$GITHUB_ACTOR"
@@ -112,6 +110,5 @@ jobs:
     uses: ./.github/workflows/release_notice.yml
     with:
       tag_name: ${{ github.ref_name }}
-      html_url: ${{ needs.release.outputs.url }}
       actor: ${{ needs.release.outputs.released_by }}
     secrets: inherit
