@@ -5,7 +5,7 @@ miss files that must.
 `flutter pub publish --dry-run` prints the archive as a tree and then exits non-zero for any
 warning at all, including the long standing and harmless one about checked in files that a
 `.gitignore` also matches. Failing on that exit code would make this gate permanent noise, so
-this reads the tree instead.
+this reads the tree, and the errors that make pub refuse the package, instead.
 
 Two hazards are specific to this repository. A `.pubignore` at the root disables the root
 `.gitignore` for publishing outright rather than merging with it, and pub then also includes
@@ -65,6 +65,10 @@ def main(path):
         if name not in all_entries:
             print("::error::%s is missing from the archive (%s)." % (name, reason))
             failed = True
+
+    if re.search(r"^Package validation found the following error", output, re.MULTILINE):
+        print("::error::pub refuses to publish this package; see the dry run output above.")
+        failed = True
 
     if failed:
         sys.exit(1)
