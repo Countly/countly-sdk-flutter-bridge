@@ -6,7 +6,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:patrol/patrol.dart';
 
 import 'utils.dart';
-import 'web_utils_stub.dart' if (dart.library.html) 'web_utils.dart';
+import 'web_utils_stub.dart' if (dart.library.js_interop) 'web_utils.dart';
 
 /// Web-only device ID change tests.
 /// On non-web platforms, a single placeholder test passes so the runner doesn't fail.

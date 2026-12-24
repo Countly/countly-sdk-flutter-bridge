@@ -1,6 +1,5 @@
-import 'dart:html';
+import 'dart:js_interop';
 
 /// Clears localStorage on web platforms.
-void clearWebLocalStorage() {
-  window.localStorage.clear();
-}
+@JS('localStorage.clear')
+external void clearWebLocalStorage();
