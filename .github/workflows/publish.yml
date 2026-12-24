@@ -49,10 +49,15 @@ jobs:
         run: git diff --exit-code --ignore-submodules=all HEAD
 
       - name: Dry run the publish
-        run: flutter pub publish --dry-run 2>&1 | tee pub-dry-run.txt || true
+        run: flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/pub-dry-run.txt" || true
 
       - name: Check what the archive would carry
-        run: python3 .github/scripts/check_package_contents.py pub-dry-run.txt
+        run: python3 .github/scripts/check_package_contents.py "$RUNNER_TEMP/pub-dry-run.txt"
+
+      # pub.dev builds the API docs only after a release; a dartdoc error fails here, warnings do not. A dry run of
+      # dartdoc writes no page, so it misses two libraries that would write the same one.
+      - name: Check that the API docs build
+        run: dart doc --output "$RUNNER_TEMP/api-docs"
 
       # The pub.dev token made from the OIDC token is short lived, so it is made right before the upload.
       - name: Set up the pub.dev token
