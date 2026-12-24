@@ -9,6 +9,8 @@ import 'content_builder.dart';
 import 'content_builder_internal.dart';
 import 'countly_config.dart';
 import 'countly_state.dart';
+import 'crash_data.dart';
+import 'crash_filter.dart';
 import 'device_id.dart';
 import 'device_id_internal.dart';
 import 'events.dart';
@@ -119,6 +121,10 @@ class Countly {
 
   /// Receives every log message of the SDK and its level, set from [CountlyConfig.setLogListener] by "initWithConfig".
   static LogListener? _logListener;
+
+  /// Whether "initWithConfig" took a config in this Flutter engine. On Android the native SDK can outlive the
+  /// engine that started it.
+  static bool _configTaken = false;
 
   static const String tag = 'CountlyFlutter';
 
@@ -356,6 +362,12 @@ class Countly {
     _productionLoggingDisabled = config.sdkLoggingInProductionDisabled && kReleaseMode && !kIsWeb && Platform.isAndroid;
     _printEarlyLogs();
     log('Calling "initWithConfig"');
+    final bool firstConfig = !_configTaken;
+    _configTaken = true;
+    if (firstConfig || !_instance._countlyState.isInitialized) {
+      // Also when an earlier engine initialized the native SDK, as the filter stays on the Dart side.
+      CrashFilter.callback = config.globalCrashFilterCallback;
+    }
     if (_instance._countlyState.isInitialized) {
       String msg = 'initWithConfig, SDK is already initialized';
       log(msg, logLevel: LogLevel.ERROR);
@@ -1791,15 +1803,19 @@ class Countly {
     }
     int segCount = segmentation != null ? segmentation.length : 0;
     log('Calling "logException":[$exception] nonfatal:[$nonfatal]: with segmentation count:[$segCount]');
-    List<String> args = [];
-    args.add(exception);
-    args.add(nonfatal.toString());
-    if (segmentation != null) {
-      segmentation.forEach((k, v) {
-        args.add(k.toString());
-        args.add(v.toString());
-      });
+    final CrashData? crash = CrashFilter.apply(exception, segmentation, !nonfatal);
+    if (crash == null) {
+      String message = 'logException, the crash filter dropped the crash';
+      log(message);
+      return message;
     }
+    List<String> args = [];
+    args.add(crash.stackTrace);
+    args.add((!crash.fatal).toString());
+    crash.crashSegmentation.forEach((k, v) {
+      args.add(k.toString());
+      args.add(v.toString());
+    });
     final String? result = await _channel.invokeMethod('logException', <String, dynamic>{'data': json.encode(args)});
 
     return result;
