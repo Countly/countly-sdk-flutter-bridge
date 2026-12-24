@@ -68,26 +68,19 @@ jobs:
     permissions:
       contents: write
     outputs:
-      body: ${{ steps.notes.outputs.body }}
-      url: ${{ steps.create.outputs.url }}
       released_by: ${{ steps.create.outputs.released_by }}
+      announce: ${{ steps.create.outputs.announce }}
     steps:
       - name: Checkout SDK code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Take the release notes from the CHANGELOG
-        id: notes
         run: |
-          awk -v heading="## $GITHUB_REF_NAME" '$0 == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
+          awk -v heading="## $GITHUB_REF_NAME" '{ line = $0; sub(/[ \t\r]+$/, "", line) } line == heading { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "::error file=CHANGELOG.md::the section \"## $GITHUB_REF_NAME\" is empty"
             exit 1
           fi
-          {
-            echo 'body<<CHANGELOG_SECTION_END'
-            cat notes.md
-            echo 'CHANGELOG_SECTION_END'
-          } >> "$GITHUB_OUTPUT"
 
       - name: Create the release
         id: create
@@ -103,7 +96,11 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --latest="$latest"
           fi
-          echo "url=$(gh release view "$GITHUB_REF_NAME" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+          # A release that someone made by hand on GitHub has already sent the notice through its own event.
+          author=$(gh release view "$GITHUB_REF_NAME" --json author --jq .author.login)
+          if [ "$author" = "github-actions[bot]" ]; then
+            echo "announce=true" >> "$GITHUB_OUTPUT"
+          fi
           # A merge in GitHub makes the person who merged the release pull request the author of the tagged commit.
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             by="$GITHUB_ACTOR"
@@ -116,10 +113,9 @@ jobs:
   notice:
     name: Send the release notice
     needs: release
+    if: needs.release.outputs.announce == 'true'
     uses: ./.github/workflows/release_notice.yml
     with:
       tag_name: ${{ github.ref_name }}
-      body: ${{ needs.release.outputs.body }}
-      html_url: ${{ needs.release.outputs.url }}
       actor: ${{ needs.release.outputs.released_by }}
     secrets: inherit
