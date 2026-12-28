@@ -642,8 +642,12 @@ class Countly {
   }
 
   /// Hands a push token that your app got itself to the SDK (Android only), for example from your own Firebase
-  /// Messaging setup. Call it after init, for the token the app reads at every start and for every new one:
-  /// `FirebaseMessaging.instance.onTokenRefresh.listen(Countly.onTokenRefresh)`.
+  /// Messaging setup. Call it after init, at every start with the token the app has, and again for every new one:
+  /// ```dart
+  /// final String? token = await FirebaseMessaging.instance.getToken();
+  /// if (token != null) await Countly.onTokenRefresh(token);
+  /// FirebaseMessaging.instance.onTokenRefresh.listen(Countly.onTokenRefresh);
+  /// ```
   /// The token is sent to the server about 10 seconds later. It needs the "push" consent: a token handed over
   /// without it is sent once it is given. The same token handed over again within 60 seconds is ignored.
   /// In iOS the SDK gets the token from the system itself, and on the web platform from the browser, so the call
@@ -667,8 +671,9 @@ class Countly {
   }
 
   /// Sends the current push token to the server again, for the current device ID (Android and iOS only).
-  /// In iOS, use it after a device ID change without merge and to undo [clearPushNotificationToken]. It needs the
-  /// "push" consent and a user who allowed notifications, unless the "sendPushTokenAlways" config option is set.
+  /// In iOS, use it after a device ID change without merge, after a change of the server URL or the app key, and to
+  /// undo [clearPushNotificationToken]. It needs the "push" consent. It also needs a user who allowed notifications,
+  /// but not when the "sendPushTokenAlways" config option is set.
   /// In Android it is normally not needed. It needs the "push" consent, sends the last token given to
   /// [onTokenRefresh] or read by [askForNotificationPermission], and is ignored when that token was sent for the
   /// same device ID within the last 60 seconds.
