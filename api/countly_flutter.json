@@ -704,6 +704,18 @@
             "isDeprecated": false,
             "isExperimental": false,
             "isStatic": true,
+            "name": "clearPushNotificationToken",
+            "parameters": [],
+            "relativePath": "lib/src/countly_flutter.dart",
+            "returnTypeName": "Future<String?>",
+            "type": "method",
+            "typeParameterNames": []
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isStatic": true,
             "name": "disableLocation",
             "parameters": [],
             "relativePath": "lib/src/countly_flutter.dart",
@@ -1379,6 +1391,37 @@
             "isDeprecated": false,
             "isExperimental": false,
             "isStatic": true,
+            "name": "onTokenRefresh",
+            "parameters": [
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": true,
+                "name": "token",
+                "relativePath": "lib/src/countly_flutter.dart",
+                "typeName": "String"
+              },
+              {
+                "isDeprecated": false,
+                "isExperimental": false,
+                "isNamed": false,
+                "isRequired": false,
+                "name": "provider",
+                "relativePath": "lib/src/countly_flutter.dart",
+                "typeName": "MessagingProvider"
+              }
+            ],
+            "relativePath": "lib/src/countly_flutter.dart",
+            "returnTypeName": "Future<String?>",
+            "type": "method",
+            "typeParameterNames": []
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isStatic": true,
             "name": "presentFeedbackWidget",
             "parameters": [
               {
@@ -1768,6 +1811,18 @@
                 "typeName": "int"
               }
             ],
+            "relativePath": "lib/src/countly_flutter.dart",
+            "returnTypeName": "Future<String?>",
+            "type": "method",
+            "typeParameterNames": []
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isStatic": true,
+            "name": "recordPushNotificationToken",
+            "parameters": [],
             "relativePath": "lib/src/countly_flutter.dart",
             "returnTypeName": "Future<String?>",
             "type": "method",
@@ -6611,6 +6666,58 @@
         "isRequired": false,
         "isSealed": false,
         "name": "LogLevel",
+        "relativePath": "lib/src/countly_flutter.dart",
+        "superTypeNames": [
+          "Enum",
+          "Object"
+        ],
+        "typeParameterNames": []
+      },
+      {
+        "entryPoints": [
+          "countly_flutter.dart"
+        ],
+        "executableDeclarations": [],
+        "fieldDeclarations": [
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": true,
+            "isWriteable": false,
+            "name": "FCM",
+            "relativePath": "lib/src/countly_flutter.dart",
+            "typeName": "MessagingProvider"
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": true,
+            "isWriteable": false,
+            "name": "HMS",
+            "relativePath": "lib/src/countly_flutter.dart",
+            "typeName": "MessagingProvider"
+          },
+          {
+            "entryPoints": [],
+            "isDeprecated": false,
+            "isExperimental": false,
+            "isReadable": true,
+            "isStatic": true,
+            "isWriteable": false,
+            "name": "values",
+            "relativePath": "lib/src/countly_flutter.dart",
+            "typeName": "List<MessagingProvider>"
+          }
+        ],
+        "isDeprecated": false,
+        "isExperimental": false,
+        "isRequired": false,
+        "isSealed": false,
+        "name": "MessagingProvider",
         "relativePath": "lib/src/countly_flutter.dart",
         "superTypeNames": [
           "Enum",

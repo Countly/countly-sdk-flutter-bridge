@@ -103,6 +103,12 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     /** The URI schemes push notification links may open, from the last init, or null for the SDK default. */
     private static volatile List<String> pushAllowedIntentSchemes = null;
 
+    /** The push token last handed to Countly Push, for "recordPushNotificationToken", or null when there was none. */
+    private static volatile String lastPushToken = null;
+
+    /** The messaging provider of the last push token. */
+    private static volatile Countly.CountlyMessagingProvider lastPushTokenProvider = Countly.CountlyMessagingProvider.FCM;
+
     private Context context;
     private Activity activity;
     private ActivityPluginBinding activityBinding;
@@ -670,10 +676,28 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
 
                     String token = task.getResult();
                     log("FCM Token: " + token, LogLevel.INFO);
-                    CountlyPush.onTokenRefresh(token);
+                    refreshPushToken(token, Countly.CountlyMessagingProvider.FCM);
                 }
             });
             result.success("askForNotificationPermission!");
+        } else if ("onTokenRefresh".equals(call.method)) {
+            Countly.CountlyMessagingProvider provider = "HMS".equals(args.getString(1)) ? Countly.CountlyMessagingProvider.HMS : Countly.CountlyMessagingProvider.FCM;
+            initPushForToken(provider);
+            refreshPushToken(args.getString(0), provider);
+            result.success("onTokenRefresh: success");
+        } else if ("recordPushNotificationToken".equals(call.method)) {
+            String token = lastPushToken;
+            if (token == null) {
+                log("recordPushNotificationToken, no push token has been received yet, nothing to send", LogLevel.WARNING);
+            } else {
+                initPushForToken(lastPushTokenProvider);
+                refreshPushToken(token, lastPushTokenProvider);
+            }
+            result.success("recordPushNotificationToken: success");
+        } else if ("clearPushNotificationToken".equals(call.method)) {
+            // The Android SDK has no call to clear the token, and an empty one given to Countly Push is lost in debug builds.
+            log("clearPushNotificationToken is not available in Android, where the SDK has no call to clear the push token", LogLevel.WARNING);
+            result.success("clearPushNotificationToken is not available in Android");
         } else if ("pushTokenType".equals(call.method)) {
             log("pushTokenType has no effect on Android, where the messaging mode is no longer used", LogLevel.DEBUG);
             result.success("pushTokenType!");
@@ -1952,6 +1976,34 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
             return null;
         }
         return object.optString(key, null);
+    }
+
+    /**
+     * Hands a push token to Countly Push, which sends it when the push consent is given, and keeps it for
+     * "recordPushNotificationToken".
+     *
+     * @param token the push token, not empty
+     * @param provider the messaging provider the token comes from
+     */
+    static void refreshPushToken(String token, Countly.CountlyMessagingProvider provider) {
+        lastPushToken = token;
+        lastPushTokenProvider = provider;
+        CountlyPush.onTokenRefresh(token, provider);
+    }
+
+    /**
+     * Initializes Countly Push, which ignores push tokens until then, for apps that never call
+     * "askForNotificationPermission".
+     *
+     * @param provider the messaging provider of the push token
+     */
+    private void initPushForToken(Countly.CountlyMessagingProvider provider) {
+        Context applicationContext = context == null ? null : context.getApplicationContext();
+        if (!(applicationContext instanceof Application)) {
+            log("initPushForToken, the application context is not an Application, the push token may be ignored", LogLevel.WARNING);
+            return;
+        }
+        CountlyPush.init(pushConfig((Application) applicationContext).setProvider(provider));
     }
 
     /**

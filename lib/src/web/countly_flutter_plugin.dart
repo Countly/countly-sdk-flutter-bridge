@@ -90,6 +90,8 @@ class CountlyFlutterPlugin {
     'recordIndirectAttribution',
     'recordMetrics',
     'pushTokenType',
+    'onTokenRefresh',
+    'recordPushNotificationToken',
     'askForStarRating',
   };
 
@@ -240,7 +242,7 @@ class CountlyFlutterPlugin {
     // PUSH NOTIFICATIONS
     else if (call.method == 'askForNotificationPermission') {
       return await _pushCall(countly, 'enable_push_notifications', 'subscribed');
-    } else if (call.method == 'disablePushNotifications') {
+    } else if (call.method == 'disablePushNotifications' || call.method == 'clearPushNotificationToken') {
       return await _pushCall(countly, 'disable_push_notifications', 'unsubscribed');
     }
 

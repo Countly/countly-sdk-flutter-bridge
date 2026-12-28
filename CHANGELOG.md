@@ -1,5 +1,8 @@
 ## XX.XX.XX
 * Added "setGlobalCrashFilterCallback" to "CountlyConfig", to drop or change the crashes recorded from Dart before they are sent: return true to drop the crash. On web it also gets the errors the Web SDK catches itself. Crashes the Android and iOS SDKs catch themselves are not passed to it.
+* Added "Countly.onTokenRefresh" for handing over a push token that your app gets itself, for example from its own Firebase Messaging setup, together with its provider (FCM or HMS), in Android. In iOS and Web the SDK gets the token itself, so the call has no effect there.
+* Added "Countly.recordPushNotificationToken" for sending the current push token again, in Android and iOS.
+* Added "Countly.clearPushNotificationToken" for clearing the push token on the server, in iOS and Web. In Web it does the same as "disablePushNotifications".
 * Mitigated an issue on web where a crash recorded with its own segmentation lost the custom crash segment set with "setCustomCrashSegment".
 
 ## 26.8.0
