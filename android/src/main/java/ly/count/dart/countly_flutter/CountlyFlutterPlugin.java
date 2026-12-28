@@ -2087,15 +2087,15 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     }
 
     /**
-     * Returns the method arguments as they may appear in logs. The tamper protection salt and custom
-     * header values are masked, and initial user properties are reduced to their keys.
+     * Returns the method arguments as they may appear in logs. The tamper protection salt, custom header
+     * values and a push token of the app are masked, and initial user properties are reduced to their keys.
      *
      * @param method the method name
      * @param argsString the JSON encoded arguments
      * @return the arguments, safe to log
      */
     static String argumentsForLog(String method, String argsString) {
-        if ("enableParameterTamperingProtection".equals(method) || "addCustomNetworkRequestHeaders".equals(method)) {
+        if ("enableParameterTamperingProtection".equals(method) || "addCustomNetworkRequestHeaders".equals(method) || "onTokenRefresh".equals(method)) {
             return "[masked]";
         }
         if (!"init".equals(method)) {
