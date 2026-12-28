@@ -88,7 +88,7 @@ objectOfComModification = {
             '}',
             'String token = task.getResult();',
             'log("FCM Token: " + token, LogLevel.INFO);',
-            'CountlyPush.onTokenRefresh(token);',
+            'refreshPushToken(token, Countly.CountlyMessagingProvider.FCM);',
             '}',
             '});'
         ]

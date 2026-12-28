@@ -47,6 +47,10 @@ typedef LogListener = void Function(String message, LogLevel level);
 // ignore: constant_identifier_names
 enum DeviceIdType { DEVELOPER_SUPPLIED, SDK_GENERATED, TEMPORARY_ID }
 
+/// The push service a token comes from, see [Countly.onTokenRefresh]: Firebase Cloud Messaging or Huawei Push Kit.
+// ignore: constant_identifier_names
+enum MessagingProvider { FCM, HMS }
+
 abstract class CountlyConsent {
   static const String sessions = 'sessions';
   static const String events = 'events';
@@ -635,6 +639,87 @@ class Countly {
     final String? result = await _channel.invokeMethod('pushTokenType', <String, dynamic>{'data': json.encode(args)});
 
     return result;
+  }
+
+  /// Hands a push token that your app got itself to the SDK (Android only), for example from your own Firebase
+  /// Messaging setup. Call it after init, at every start with the token the app has, and again for every new one:
+  /// ```dart
+  /// final String? token = await FirebaseMessaging.instance.getToken();
+  /// if (token != null) await Countly.onTokenRefresh(token);
+  /// FirebaseMessaging.instance.onTokenRefresh.listen(Countly.onTokenRefresh);
+  /// ```
+  /// The token is sent to the server about 10 seconds later. It needs the "push" consent: a token handed over
+  /// without it is sent once it is given. The same token handed over again within 60 seconds is ignored.
+  /// In iOS the SDK gets the token from the system itself, and on the web platform from the browser, so the call
+  /// has no effect there.
+  /// [token] the token, which cannot be empty
+  /// [provider] the push service the token comes from, Firebase Cloud Messaging by default
+  /// returns the error or success message
+  static Future<String?> onTokenRefresh(String token, [MessagingProvider provider = MessagingProvider.FCM]) async {
+    final String? refusal = _pushTokenCallRefusal('onTokenRefresh');
+    if (refusal != null) {
+      return refusal;
+    }
+    log('Calling "onTokenRefresh":[${provider.name}], token length:[${token.length}]');
+    if (token.trim().isEmpty) {
+      const String error = 'onTokenRefresh, token cannot be empty';
+      log(error, logLevel: LogLevel.ERROR);
+      return 'Error : $error';
+    }
+    final List<String> args = [token, provider.name];
+    return await _channel.invokeMethod('onTokenRefresh', <String, dynamic>{'data': json.encode(args)});
+  }
+
+  /// Sends the current push token to the server again, for the current device ID (Android and iOS only).
+  /// In iOS, use it after a device ID change without merge, after a change of the server URL or the app key, and to
+  /// undo [clearPushNotificationToken]. It needs the "push" consent. It also needs a user who allowed notifications,
+  /// but not when the "sendPushTokenAlways" config option is set.
+  /// In Android it is normally not needed. It needs the "push" consent, sends the last token given to
+  /// [onTokenRefresh] or read by [askForNotificationPermission], and is ignored when that token was sent for the
+  /// same device ID within the last 60 seconds.
+  /// Should be called after Countly init
+  /// returns the error or success message
+  static Future<String?> recordPushNotificationToken() async {
+    final String? refusal = _pushTokenCallRefusal('recordPushNotificationToken');
+    if (refusal != null) {
+      return refusal;
+    }
+    log('Calling "recordPushNotificationToken"');
+    return await _channel.invokeMethod('recordPushNotificationToken');
+  }
+
+  /// Clears the push token of the current device ID on the server, for example before a user logs out, so that
+  /// this device gets no more push notifications for that user (iOS and web only).
+  /// In iOS this is not permanent: the token goes out again with [recordPushNotificationToken] and at the next
+  /// start of the app. To stop push notifications for good, remove the "push" consent instead.
+  /// In Android it has no effect, as the Android SDK has no call for it. There the SDK gives the token to the new
+  /// user itself when the device ID changes without merge.
+  /// On the web platform it does the same as [disablePushNotifications]: it drops the browser push subscription
+  /// and is remembered, so only another [askForNotificationPermission] call subscribes again.
+  /// Should be called after Countly init
+  /// returns the error or success message
+  static Future<String?> clearPushNotificationToken() async {
+    final String? refusal = _pushTokenCallRefusal('clearPushNotificationToken');
+    if (refusal != null) {
+      return refusal;
+    }
+    log('Calling "clearPushNotificationToken"');
+    return await _channel.invokeMethod('clearPushNotificationToken');
+  }
+
+  /// Logs and returns why the push token call [method] cannot run now, or returns null when it can: it needs a
+  /// plugin with push notifications and a finished init.
+  static String? _pushTokenCallRefusal(String method) {
+    String? message;
+    if (BUILDING_WITH_PUSH_DISABLED) {
+      message = _pushDisabledMsg;
+    } else if (!_instance._countlyState.isInitialized) {
+      message = '"initWithConfig" must be called before "$method"';
+    }
+    if (message != null) {
+      log('$method, $message', logLevel: LogLevel.ERROR);
+    }
+    return message;
   }
 
   /// Set callback to receive push notifications

@@ -596,6 +596,24 @@ static FlutterMethodChannel *callbackChannel = nil;
         });
 #endif
         result(@"pushTokenType!");
+    } else if ([@"onTokenRefresh" isEqualToString:call.method]) {
+        // The iOS SDK registers for push notifications and takes the token itself, it has no call to hand one over.
+        CLY_LOG_W(@"onTokenRefresh is not available in iOS, where the SDK gets the push token itself. Use recordPushNotificationToken to send it again");
+        result(@"onTokenRefresh is not available in iOS");
+    } else if ([@"recordPushNotificationToken" isEqualToString:call.method]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+#ifndef COUNTLY_EXCLUDE_PUSHNOTIFICATIONS
+          [Countly.sharedInstance recordPushNotificationToken];
+#endif
+          result(@"recordPushNotificationToken: success");
+        });
+    } else if ([@"clearPushNotificationToken" isEqualToString:call.method]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+#ifndef COUNTLY_EXCLUDE_PUSHNOTIFICATIONS
+          [Countly.sharedInstance clearPushNotificationToken];
+#endif
+          result(@"clearPushNotificationToken: success");
+        });
     } else if ([@"registerForNotification" isEqualToString:call.method]) {
 #ifndef COUNTLY_EXCLUDE_PUSHNOTIFICATIONS
         COUNTLY_FLUTTER_LOG(@"registerForNotification");

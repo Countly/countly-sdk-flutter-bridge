@@ -42,7 +42,7 @@ public class CountlyMessagingService extends FirebaseMessagingService {
         super.onNewToken(token);
         CountlyFlutterPlugin.log("[CountlyMessagingService] got new token: " + token, CountlyFlutterPlugin.LogLevel.DEBUG);
         if (Countly.sharedInstance().isInitialized()) {
-            CountlyPush.onTokenRefresh(token);
+            CountlyFlutterPlugin.refreshPushToken(token, Countly.CountlyMessagingProvider.FCM);
         }
     }
 

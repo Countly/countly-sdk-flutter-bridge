@@ -43,6 +43,9 @@ void main() {
       await Countly.initWithConfig(testConfig());
       expect(await Countly.askForNotificationPermission(), contains('Push notification is disabled'));
       expect(await Countly.disablePushNotifications(), contains('Push notification is disabled'));
+      expect(await Countly.onTokenRefresh('token'), contains('Push notification is disabled'));
+      expect(await Countly.recordPushNotificationToken(), contains('Push notification is disabled'));
+      expect(await Countly.clearPushNotificationToken(), contains('Push notification is disabled'));
     });
     return;
   }
@@ -73,6 +76,16 @@ void main() {
     }
     expect(await Countly.askForNotificationPermission(), 'subscribed: failed, reason: no_consent');
     expect(await Countly.disablePushNotifications(), 'unsubscribed: success');
+  });
+
+  test('A token cannot be handed over or sent again, and clearing it unsubscribes the browser', () async {
+    await Countly.initWithConfig(testConfig()..giveAllConsents());
+
+    expect(await Countly.onTokenRefresh('token'), isNull);
+    expect(await Countly.recordPushNotificationToken(), isNull);
+    expect((await requestQueue()).where((Map<String, dynamic> request) => request.containsKey('token_session')), isEmpty);
+    expect(await Countly.clearPushNotificationToken(), await Countly.disablePushNotifications());
+    expect(await Countly.clearPushNotificationToken(), startsWith('unsubscribed: '));
   });
 
   test('Push needs a VAPID public key, and a well-formed one', () async {

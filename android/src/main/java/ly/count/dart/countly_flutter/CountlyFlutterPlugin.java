@@ -73,6 +73,7 @@ import ly.count.android.sdk.RequestResult;
 import ly.count.android.sdk.StarRatingCallback;
 import ly.count.android.sdk.messaging.CountlyConfigPush;
 import ly.count.android.sdk.messaging.CountlyPush;
+import ly.count.android.sdk.messaging.CountlyPushState;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.android.gms.tasks.Task;
@@ -102,6 +103,12 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     private static final String[] USER_DETAIL_KEYS = { "name", "username", "email", "organization", "phone", "picture", "picturePath", "gender", "byear" };
     /** The URI schemes push notification links may open, from the last init, or null for the SDK default. */
     private static volatile List<String> pushAllowedIntentSchemes = null;
+
+    /** The push token last handed to Countly Push, for "recordPushNotificationToken", or null when there was none. */
+    private static volatile String lastPushToken = null;
+
+    /** The messaging provider of the last push token. */
+    private static volatile Countly.CountlyMessagingProvider lastPushTokenProvider = Countly.CountlyMessagingProvider.FCM;
 
     private Context context;
     private Activity activity;
@@ -647,16 +654,7 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
                 result.error("askForNotificationPermission Failed", "valid context is required in Countly askForNotificationPermission, but was provided 'null'", null);
                 return true;
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                String channelName = "General Notifications";
-                String channelDescription = "Receive notifications about important updates and events.";
-                NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (notificationManager != null) {
-                    NotificationChannel channel = new NotificationChannel(CountlyPush.CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_DEFAULT);
-                    channel.setDescription(channelDescription);
-                    notificationManager.createNotificationChannel(channel);
-                }
-            }
+            createNotificationChannel(context);
             requestNotificationPermission();
             CountlyPush.init(pushConfig(activity.getApplication()));
             FirebaseApp.initializeApp(context);
@@ -670,10 +668,28 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
 
                     String token = task.getResult();
                     log("FCM Token: " + token, LogLevel.INFO);
-                    CountlyPush.onTokenRefresh(token);
+                    refreshPushToken(token, Countly.CountlyMessagingProvider.FCM);
                 }
             });
             result.success("askForNotificationPermission!");
+        } else if ("onTokenRefresh".equals(call.method)) {
+            Countly.CountlyMessagingProvider provider = "HMS".equals(args.getString(1)) ? Countly.CountlyMessagingProvider.HMS : Countly.CountlyMessagingProvider.FCM;
+            initPushForToken(provider);
+            refreshPushToken(args.getString(0), provider);
+            result.success("onTokenRefresh: success");
+        } else if ("recordPushNotificationToken".equals(call.method)) {
+            String token = lastPushToken;
+            if (token == null) {
+                log("recordPushNotificationToken, no push token has been received yet, nothing to send", LogLevel.WARNING);
+            } else {
+                initPushForToken(lastPushTokenProvider);
+                refreshPushToken(token, lastPushTokenProvider);
+            }
+            result.success("recordPushNotificationToken: success");
+        } else if ("clearPushNotificationToken".equals(call.method)) {
+            // The Android SDK has no call to clear the token, and an empty one given to Countly Push is lost in debug builds.
+            log("clearPushNotificationToken is not available in Android, where the SDK has no call to clear the push token", LogLevel.WARNING);
+            result.success("clearPushNotificationToken is not available in Android");
         } else if ("pushTokenType".equals(call.method)) {
             log("pushTokenType has no effect on Android, where the messaging mode is no longer used", LogLevel.DEBUG);
             result.success("pushTokenType!");
@@ -1955,6 +1971,57 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     }
 
     /**
+     * Hands a push token to Countly Push, which sends it when the push consent is given, and keeps it for
+     * "recordPushNotificationToken".
+     *
+     * @param token the push token, not empty
+     * @param provider the messaging provider the token comes from
+     */
+    static void refreshPushToken(String token, Countly.CountlyMessagingProvider provider) {
+        lastPushToken = token;
+        lastPushTokenProvider = provider;
+        CountlyPush.onTokenRefresh(token, provider);
+    }
+
+    /**
+     * Creates the notification channel that Countly Push shows its notifications in, which it does not
+     * create itself. A channel the app has already created is kept as it is.
+     *
+     * @param context the context to get the notification manager from
+     */
+    private static void createNotificationChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null || notificationManager.getNotificationChannel(CountlyPush.CHANNEL_ID) != null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(CountlyPush.CHANNEL_ID, "General Notifications", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription("Receive notifications about important updates and events.");
+        notificationManager.createNotificationChannel(channel);
+    }
+
+    /**
+     * Prepares Countly Push for a push token in apps that never call "askForNotificationPermission": it
+     * ignores tokens until it is initialized, and shows nothing without its notification channel. When the
+     * app has initialized it natively, that configuration is kept, as another init would replace it.
+     *
+     * @param provider the messaging provider of the push token
+     */
+    private void initPushForToken(Countly.CountlyMessagingProvider provider) {
+        Context applicationContext = context == null ? null : context.getApplicationContext();
+        if (!(applicationContext instanceof Application)) {
+            log("initPushForToken, the application context is not an Application, the push token may be ignored", LogLevel.WARNING);
+            return;
+        }
+        createNotificationChannel(applicationContext);
+        if (!CountlyPushState.isInitialized()) {
+            CountlyPush.init(pushConfig((Application) applicationContext).setProvider(provider));
+        }
+    }
+
+    /**
      * Returns a Countly Push configuration with the URI schemes push notification links may open. While
      * the SDK is not initialized, as when a notification wakes a closed app, they come from storage.
      *
@@ -2020,15 +2087,15 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     }
 
     /**
-     * Returns the method arguments as they may appear in logs. The tamper protection salt and custom
-     * header values are masked, and initial user properties are reduced to their keys.
+     * Returns the method arguments as they may appear in logs. The tamper protection salt, custom header
+     * values and a push token of the app are masked, and initial user properties are reduced to their keys.
      *
      * @param method the method name
      * @param argsString the JSON encoded arguments
      * @return the arguments, safe to log
      */
     static String argumentsForLog(String method, String argsString) {
-        if ("enableParameterTamperingProtection".equals(method) || "addCustomNetworkRequestHeaders".equals(method)) {
+        if ("enableParameterTamperingProtection".equals(method) || "addCustomNetworkRequestHeaders".equals(method) || "onTokenRefresh".equals(method)) {
             return "[masked]";
         }
         if (!"init".equals(method)) {
