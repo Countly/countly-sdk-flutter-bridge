@@ -73,6 +73,7 @@ import ly.count.android.sdk.RequestResult;
 import ly.count.android.sdk.StarRatingCallback;
 import ly.count.android.sdk.messaging.CountlyConfigPush;
 import ly.count.android.sdk.messaging.CountlyPush;
+import ly.count.android.sdk.messaging.CountlyPushState;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.android.gms.tasks.Task;
@@ -653,16 +654,7 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
                 result.error("askForNotificationPermission Failed", "valid context is required in Countly askForNotificationPermission, but was provided 'null'", null);
                 return true;
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                String channelName = "General Notifications";
-                String channelDescription = "Receive notifications about important updates and events.";
-                NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (notificationManager != null) {
-                    NotificationChannel channel = new NotificationChannel(CountlyPush.CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_DEFAULT);
-                    channel.setDescription(channelDescription);
-                    notificationManager.createNotificationChannel(channel);
-                }
-            }
+            createNotificationChannel(context);
             requestNotificationPermission();
             CountlyPush.init(pushConfig(activity.getApplication()));
             FirebaseApp.initializeApp(context);
@@ -1992,8 +1984,28 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
     }
 
     /**
-     * Initializes Countly Push, which ignores push tokens until then, for apps that never call
-     * "askForNotificationPermission".
+     * Creates the notification channel that Countly Push shows its notifications in, which it does not
+     * create itself. A channel the app has already created is kept as it is.
+     *
+     * @param context the context to get the notification manager from
+     */
+    private static void createNotificationChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null || notificationManager.getNotificationChannel(CountlyPush.CHANNEL_ID) != null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(CountlyPush.CHANNEL_ID, "General Notifications", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription("Receive notifications about important updates and events.");
+        notificationManager.createNotificationChannel(channel);
+    }
+
+    /**
+     * Prepares Countly Push for a push token in apps that never call "askForNotificationPermission": it
+     * ignores tokens until it is initialized, and shows nothing without its notification channel. When the
+     * app has initialized it natively, that configuration is kept, as another init would replace it.
      *
      * @param provider the messaging provider of the push token
      */
@@ -2003,7 +2015,10 @@ public class CountlyFlutterPlugin implements MethodCallHandler, FlutterPlugin, A
             log("initPushForToken, the application context is not an Application, the push token may be ignored", LogLevel.WARNING);
             return;
         }
-        CountlyPush.init(pushConfig((Application) applicationContext).setProvider(provider));
+        createNotificationChannel(applicationContext);
+        if (!CountlyPushState.isInitialized()) {
+            CountlyPush.init(pushConfig((Application) applicationContext).setProvider(provider));
+        }
     }
 
     /**
