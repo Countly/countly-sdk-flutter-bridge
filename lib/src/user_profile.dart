@@ -1,7 +1,7 @@
 abstract class UserProfile {
   /// Provide a map of user properties to set.
   /// Those can be either custom user properties or predefined user properties
-  /// [Map<String, Object> properties] - map of custom and predefined user propetries.
+  /// [Map<String, Object> userProperties] - map of custom and predefined user properties.
   Future<void> setUserProperties(Map<String, Object> userProperties);
 
   /// Set a single user property. It can be either a custom one or one of the predefined ones.
