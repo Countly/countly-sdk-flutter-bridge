@@ -41,17 +41,18 @@ abstract class RemoteConfig {
   Future<void> downloadAllKeys([RCDownloadCallback? callback]);
 
   /// Trigger downloading of specific remote config keys.
-  /// [List<String> key] - list of keys to be downloaded
+  /// [List<String> keys] - list of keys to be downloaded
   /// [RCDownloadCallback callback] - will be called after all keys are downloaded
   Future<void> downloadSpecificKeys(List<String> keys, [RCDownloadCallback? callback]);
 
   /// Trigger downloading of all remote config keys except omitted keys.
-  /// [List<String> key] - list of keys to be omitted
+  /// [List<String> omittedKeys] - list of keys to be omitted
   /// [RCDownloadCallback callback] - will be called after all keys are downloaded
   Future<void> downloadOmittingKeys(List<String> omittedKeys, [RCDownloadCallback? callback]);
 
   /// returns the value of a stored key.
   /// make sure [downloadAllKeys] or [downloadSpecificKeys] is called to download RC data before calling this method.
+  /// [String key] - the key, an empty one returns a null value
   Future<RCData> getValue(String key);
 
   /// returns the values of all keys.
@@ -60,6 +61,7 @@ abstract class RemoteConfig {
 
   /// returns the value of a stored key and enroll it for AB testing.
   /// make sure [downloadAllKeys] or [downloadSpecificKeys] is called to download RC data before calling this method.
+  /// [String key] - the key, an empty one returns a null value and enrolls nothing
   Future<RCData> getValueAndEnroll(String key);
 
   /// returns the values of all keys and enroll them for AB testing.

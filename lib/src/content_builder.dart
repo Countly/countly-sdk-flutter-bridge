@@ -25,6 +25,8 @@ abstract class ContentBuilder {
   ///  This is an experimental feature and it can have breaking changes
   /// Previews the content associated with the given [contentId].
   /// This method fetches and displays the content for preview purposes.
+  /// Not available on web.
+  /// [String contentId] - ID of the content to preview, ignored if empty
   Future<void> previewContent(String contentId);
 
   /// This is an experimental feature and it can have breaking changes
