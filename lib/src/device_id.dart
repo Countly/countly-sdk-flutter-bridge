@@ -2,7 +2,9 @@ import '../countly_flutter.dart';
 
 abstract class DeviceID {
   /// Changes the device ID.
-  /// It determines internally whether to change the device ID on the server or not.
+  /// If the current ID was supplied by the developer it is changed without merge, otherwise with merge.
+  /// In temporary ID mode it leaves that mode, and the data recorded meanwhile goes to the new ID.
+  /// [String newDeviceID] - the new device ID, ignored if it is empty or the current one
   Future<void> setID(String newDeviceID);
 
   /// Returns the currently used device ID, as it was set
@@ -17,10 +19,14 @@ abstract class DeviceID {
   /// Changes the device ID with merge
   /// This would merge the current user with the new user given
   /// This is a costly operation and should be used only once!
+  /// In temporary ID mode it only leaves that mode, there is no user to merge.
+  /// [String newDeviceID] - the new device ID, ignored if it is empty or the current one
   Future<void> changeWithMerge(String newDeviceID);
 
   /// Changes the device ID without merge
-  /// This would create a new user and reset sessions and consent
+  /// This would create a new user, end the automatic session and remove all given consents
+  /// In temporary ID mode it only leaves that mode, without ending sessions or removing consents.
+  /// [String newDeviceID] - the new device ID, ignored if it is empty or the current one
   Future<void> changeWithoutMerge(String newDeviceID);
 
   /// Enables temporary ID mode
